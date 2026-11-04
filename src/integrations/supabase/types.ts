@@ -14,7 +14,83 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      categories: {
+        Row: {
+          description: string | null
+          icon: string | null
+          id: string
+          name: string
+          sort_order: number
+        }
+        Insert: {
+          description?: string | null
+          icon?: string | null
+          id: string
+          name: string
+          sort_order?: number
+        }
+        Update: {
+          description?: string | null
+          icon?: string | null
+          id?: string
+          name?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
+      products: {
+        Row: {
+          category_id: string
+          created_at: string
+          expiry_date: string | null
+          id: number
+          image_url: string | null
+          is_popular: boolean
+          name: string
+          price_sar: number
+          price_yer: number
+          sales_count: number
+          stock_cartons: number
+          unit_type: string
+        }
+        Insert: {
+          category_id: string
+          created_at?: string
+          expiry_date?: string | null
+          id?: number
+          image_url?: string | null
+          is_popular?: boolean
+          name: string
+          price_sar?: number
+          price_yer?: number
+          sales_count?: number
+          stock_cartons?: number
+          unit_type?: string
+        }
+        Update: {
+          category_id?: string
+          created_at?: string
+          expiry_date?: string | null
+          id?: number
+          image_url?: string | null
+          is_popular?: boolean
+          name?: string
+          price_sar?: number
+          price_yer?: number
+          sales_count?: number
+          stock_cartons?: number
+          unit_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "products_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
