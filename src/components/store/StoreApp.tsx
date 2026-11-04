@@ -37,6 +37,7 @@ import {
   Layers,
   Award
 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 
 // --- البيانات الأولية الافتراضية للعلامة التجارية والمخزون ---
 
@@ -208,6 +209,25 @@ const APPROVED_CREDIT_USERS = [
 export default function App() {
   // --- حالات التطبيق الأساسية ---
   const [products, setProducts] = useState(INITIAL_PRODUCTS);
+  // تحميل المنتجات من قاعدة البيانات
+  useEffect(() => {
+    supabase.from("products").select("*").order("id").then(({ data, error }) => {
+      if (error || !data) return;
+      setProducts(data.map((r) => ({
+        id: r.id,
+        name: r.name,
+        category: r.category_id,
+        unitType: r.unit_type,
+        priceYER: Number(r.price_yer),
+        priceSAR: Number(r.price_sar),
+        stockCartons: r.stock_cartons,
+        expiryDate: r.expiry_date ?? "",
+        imageUrl: r.image_url || INITIAL_PRODUCTS.find((p) => p.name === r.name)?.imageUrl || "",
+        salesCount: r.sales_count,
+        isPopular: r.is_popular,
+      })));
+    });
+  }, []);
   const [cart, setCart] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
