@@ -1,0 +1,1721 @@
+// @ts-nocheck
+import React, { useState, useMemo, useEffect } from "react";
+import {
+  ShoppingBag,
+  ShoppingCart,
+  ShieldCheck,
+  UserCheck,
+  PackageCheck,
+  Search,
+  Plus,
+  Trash2,
+  Edit,
+  TrendingUp,
+  AlertTriangle,
+  PhoneCall,
+  MapPin,
+  Clock,
+  Truck,
+  DollarSign,
+  CheckCircle,
+  LogIn,
+  LogOut,
+  BarChart3,
+  Users,
+  Box,
+  Calendar,
+  X,
+  FileText,
+  MessageSquare,
+  Sparkles,
+  ArrowRight,
+  ChevronRight,
+  Filter,
+  RefreshCw,
+  Eye,
+  Camera,
+  Layers,
+  Award
+} from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+
+// --- البيانات الأولية الافتراضية للعلامة التجارية والمخزون ---
+
+const INITIAL_CATEGORIES = [
+  { id: "staples", name: "السلع التموينية الأساسية", icon: "🌾", desc: "الأرز، السكر، الدقيق، القمح، والزيوت والسمن" },
+  { id: "canned", name: "المعلبات والسلع الجاهزة", icon: "🥫", desc: "التونة، الفاصوليا، الفول، الصلصة، والأجبان" },
+  { id: "groceries", name: "المواد الاستهلاكية والمحليات", icon: "☕", desc: "الشاي، القهوة، العصائر، المعكرونة، والإندومي" },
+  { id: "cleaners", name: "المنظفات والمستلزمات المنزلية", icon: "🧼", desc: "مساحيق الغسيل، الصابون، والكلوركس" },
+];
+
+const INITIAL_PRODUCTS = [
+  {
+    id: 1,
+    name: "أرز السعيد مزة بسمتي (40 كجم)",
+    category: "staples",
+    unitType: "كيس 40 كجم",
+    priceYER: 85000,
+    priceSAR: 220,
+    stockCartons: 45,
+    expiryDate: "2026-12-31",
+    imageUrl: "https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&q=80&w=400",
+    salesCount: 320,
+    isPopular: true
+  },
+  {
+    id: 2,
+    name: "سكر السعيد ناعم (50 كجم)",
+    category: "staples",
+    unitType: "كيس 50 كجم",
+    priceYER: 62000,
+    priceSAR: 160,
+    stockCartons: 18,
+    expiryDate: "2027-05-15",
+    imageUrl: "https://images.unsplash.com/photo-1622484210800-4b21448b11b7?auto=format&fit=crop&q=80&w=400",
+    salesCount: 410,
+    isPopular: true
+  },
+  {
+    id: 3,
+    name: "دقيق السنابل فاخر (25 كجم)",
+    category: "staples",
+    unitType: "كيس 25 كجم",
+    priceYER: 28500,
+    priceSAR: 75,
+    stockCartons: 60,
+    expiryDate: "2026-09-30",
+    imageUrl: "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&q=80&w=400",
+    salesCount: 290,
+    isPopular: false
+  },
+  {
+    id: 4,
+    name: "زيت عافية للطبخ (كرتون 12 حبة × 1.8 لتر)",
+    category: "staples",
+    unitType: "كرتون",
+    priceYER: 42000,
+    priceSAR: 110,
+    stockCartons: 25,
+    expiryDate: "2026-11-20",
+    imageUrl: "https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?auto=format&fit=crop&q=80&w=400",
+    salesCount: 185,
+    isPopular: true
+  },
+  {
+    id: 5,
+    name: "تونة الغويزي فاخرة (كرتون 48 علبة)",
+    category: "canned",
+    unitType: "كرتون",
+    priceYER: 54000,
+    priceSAR: 140,
+    stockCartons: 30,
+    expiryDate: "2027-08-10",
+    imageUrl: "https://images.unsplash.com/photo-1599488615731-7e5c2823ff28?auto=format&fit=crop&q=80&w=400",
+    salesCount: 520,
+    isPopular: true
+  },
+  {
+    id: 6,
+    name: "فاصوليا رنا حمراء (نصف كرتون - 24 علبة)",
+    category: "canned",
+    unitType: "نصف كرتون",
+    priceYER: 13500,
+    priceSAR: 35,
+    stockCartons: 0, // منتهي المخزون للتجربة
+    expiryDate: "2026-06-01",
+    imageUrl: "https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&q=80&w=400",
+    salesCount: 95,
+    isPopular: false
+  },
+  {
+    id: 7,
+    name: "معجون طماطم مدهش (كرتون 24 باكيت)",
+    category: "canned",
+    unitType: "كرتون",
+    priceYER: 18000,
+    priceSAR: 48,
+    stockCartons: 80,
+    expiryDate: "2026-10-15",
+    imageUrl: "https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&q=80&w=400",
+    salesCount: 380,
+    isPopular: true
+  },
+  {
+    id: 8,
+    name: "شاي الكبوس أصلي (كرتون 20 باكيت × 225 جم)",
+    category: "groceries",
+    unitType: "كرتون",
+    priceYER: 36000,
+    priceSAR: 95,
+    stockCartons: 12,
+    expiryDate: "2027-01-01",
+    imageUrl: "https://images.unsplash.com/photo-1576092768241-dec231879fc3?auto=format&fit=crop&q=80&w=400",
+    salesCount: 610,
+    isPopular: true
+  },
+  {
+    id: 9,
+    name: "إندومي دجاج بلدي (كرتون 40 حبة)",
+    category: "groceries",
+    unitType: "كرتون",
+    priceYER: 16500,
+    priceSAR: 44,
+    stockCartons: 100,
+    expiryDate: "2026-08-30",
+    imageUrl: "https://images.unsplash.com/photo-1612927601601-6638404737ce?auto=format&fit=crop&q=80&w=400",
+    salesCount: 490,
+    isPopular: true
+  },
+  {
+    id: 10,
+    name: "مسحوق غسيل فوركس (كرتون 4 كيس × 5 كجم)",
+    category: "cleaners",
+    unitType: "كرتون",
+    priceYER: 24000,
+    priceSAR: 62,
+    stockCartons: 8, // منتج راكد / مخزون منخفض
+    expiryDate: "2028-01-01",
+    imageUrl: "https://images.unsplash.com/photo-1583947215259-38e31be8751f?auto=format&fit=crop&q=80&w=400",
+    salesCount: 12, // راكد
+    isPopular: false
+  },
+  {
+    id: 11,
+    name: "صابون معطر لوكس (كرتون 72 حبة)",
+    category: "cleaners",
+    unitType: "كرتون",
+    priceYER: 31000,
+    priceSAR: 82,
+    stockCartons: 5,
+    expiryDate: "2027-12-12",
+    imageUrl: "https://images.unsplash.com/photo-1607006344380-b6775a0824a7?auto=format&fit=crop&q=80&w=400",
+    salesCount: 8, // راكد
+    isPopular: false
+  }
+];
+
+const COURIERS = [
+  { id: 1, name: "صلاح الزريقي", phone: "+967771234567", zone: "وسط المدينة وشارع جمال" },
+  { id: 2, name: "محمد المقرمي", phone: "+967777890123", zone: "بير باشا والحصب والمظفر" },
+  { id: 3, name: "عبدالله الشميري", phone: "+967733456789", zone: "حوض الأشراف والمسبح والمغتربين" }
+];
+
+const APPROVED_CREDIT_USERS = [
+  { email: "wholesale@taiz.com", name: "بقالة الخير - شارع جمال", limitYER: 2000000, approved: true },
+  { email: "alnoor@taiz.com", name: "تموينات النور - الحصب", limitYER: 1500000, approved: true },
+  { email: "newclient@taiz.com", name: "سوبرماركت البركة - المسبح", limitYER: 1000000, approved: false }
+];
+
+export default function App() {
+  // --- حالات التطبيق الأساسية ---
+  const [products, setProducts] = useState(INITIAL_PRODUCTS);
+  // تحميل المنتجات من قاعدة البيانات
+  useEffect(() => {
+    supabase.from("products").select("*").order("id").then(({ data, error }) => {
+      if (error || !data) return;
+      setProducts(data.map((r) => ({
+        id: r.id,
+        name: r.name,
+        category: r.category_id,
+        unitType: r.unit_type,
+        priceYER: Number(r.price_yer),
+        priceSAR: Number(r.price_sar),
+        stockCartons: r.stock_cartons,
+        expiryDate: r.expiry_date ?? "",
+        imageUrl: r.image_url || INITIAL_PRODUCTS.find((p) => p.name === r.name)?.imageUrl || "",
+        salesCount: r.sales_count,
+        isPopular: r.is_popular,
+      })));
+    });
+  }, []);
+  const [cart, setCart] = useState([]);
+  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [currency, setCurrency] = useState("YER"); // YER or SAR
+  
+  // حالات المستخدم وتسجيل الدخول
+  const [user, setUser] = useState(null); // { email, role: 'admin' | 'credit' | 'guest', name }
+  const [loginModalOpen, setLoginModalOpen] = useState(false);
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+
+  // حالات السلة والدفع والطلب
+  const [isCartOpen, setIsCartOpen] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState("haseb"); // 'haseb' | 'transfer' | 'credit'
+  const [deliveryZone, setDeliveryZone] = useState("free"); // 'free' (قريب من سوق ديلوكس) or 'half' (بقية أحياء تعز)
+  const [selectedNeighborhood, setSelectedNeighborhood] = useState("شارع جمال");
+  const [clientNotes, setClientNotes] = useState("");
+  
+  // شاشة بطاقة التوصيل والنجاح
+  const [completedOrder, setCompletedOrder] = useState(null);
+  const [activeTab, setActiveTab] = useState("store"); // 'store' | 'admin'
+
+  // حالات لوحة تحكم الأدمن
+  const [approvedUsers, setApprovedUsers] = useState(APPROVED_CREDIT_USERS);
+  const [newProd, setNewProd] = useState({
+    name: "",
+    category: "staples",
+    unitType: "كرتون",
+    priceYER: "",
+    priceSAR: "",
+    stockCartons: "",
+    expiryDate: "",
+    imageUrl: ""
+  });
+  const [editingProductId, setEditingProductId] = useState(null);
+
+  // --- حسابات السلة والمبالغ ---
+  const cartSubtotalYER = useMemo(() => {
+    return cart.reduce((sum, item) => sum + item.priceYER * item.quantity, 0);
+  }, [cart]);
+
+  const cartSubtotalSAR = useMemo(() => {
+    return cart.reduce((sum, item) => sum + item.priceSAR * item.quantity, 0);
+  }, [cart]);
+
+  // رسوم التوصيل بحسب المنطقة (مجاني بالقرب من ديلوكس، 1500 YER لأحياء تعز)
+  const deliveryFeeYER = deliveryZone === "free" ? 0 : 1500;
+  const deliveryFeeSAR = deliveryZone === "free" ? 0 : 4;
+
+  const totalYER = cartSubtotalYER + (cart.length > 0 ? deliveryFeeYER : 0);
+  const totalSAR = cartSubtotalSAR + (cart.length > 0 ? deliveryFeeSAR : 0);
+
+  // --- دالة تسجيل الدخول ---
+  const handleLogin = (e) => {
+    e.preventDefault();
+    setLoginError("");
+
+    // 1. الدخول كأدمن
+    if (loginEmail === "admin" || loginEmail === "admin@alisadiq.com") {
+      if (loginPassword === "admin" || loginPassword === "123456") {
+        setUser({
+          email: "admin@alisadiq.com",
+          role: "admin",
+          name: "مدير النظام (علي صادق)"
+        });
+        setLoginModalOpen(false);
+        setActiveTab("admin");
+        return;
+      } else {
+        setLoginError("كلمة المرور غير صحيحة للأدمن!");
+        return;
+      }
+    }
+
+    // 2. الدخول كعميل معتمد بالأجل
+    const creditUser = approvedUsers.find((u) => u.email.toLowerCase() === loginEmail.toLowerCase());
+    if (creditUser) {
+      if (loginPassword === "123456") {
+        setUser({
+          email: creditUser.email,
+          role: creditUser.approved ? "credit" : "guest",
+          name: creditUser.name,
+          isApprovedCredit: creditUser.approved
+        });
+        setLoginModalOpen(false);
+        return;
+      } else {
+        setLoginError("كلمة المرور غير صحيحة للعميل المعتمد!");
+        return;
+      }
+    }
+
+    // 3. الدخول كعميل عادي جديد
+    setUser({
+      email: loginEmail,
+      role: "guest",
+      name: loginEmail.split("@")[0] || "عميل المتجر",
+      isApprovedCredit: false
+    });
+    setLoginModalOpen(false);
+  };
+
+  const handleLogout = () => {
+    setUser(null);
+    setActiveTab("store");
+  };
+
+  // --- عمليات السلة ---
+  const addToCart = (product, isHalf = false) => {
+    if (product.stockCartons <= 0) return;
+
+    setCart((prev) => {
+      const existing = prev.find((item) => item.id === product.id && item.isHalf === isHalf);
+      if (existing) {
+        if (existing.quantity >= product.stockCartons) {
+          alert(`عذراً، التكمية المطلوبة تتجاوز المخزون المتاح (${product.stockCartons})`);
+          return prev;
+        }
+        return prev.map((item) =>
+          item.id === product.id && item.isHalf === isHalf
+            ? { ...item, quantity: item.quantity + 1 }
+            : item
+        );
+      } else {
+        // حساب سعر النصف كرتون تلقائياً إذا تم اختيار نصف كرتون
+        const priceYER = isHalf ? Math.ceil(product.priceYER / 2) + 500 : product.priceYER;
+        const priceSAR = isHalf ? Math.ceil(product.priceSAR / 2) + 2 : product.priceSAR;
+        return [
+          ...prev,
+          {
+            ...product,
+            isHalf,
+            unitTitle: isHalf ? `نصف ${product.unitType}` : product.unitType,
+            priceYER,
+            priceSAR,
+            quantity: 1
+          }
+        ];
+      }
+    });
+    setIsCartOpen(true);
+  };
+
+  const updateCartQty = (id, isHalf, delta) => {
+    setCart((prev) =>
+      prev
+        .map((item) => {
+          if (item.id === id && item.isHalf === isHalf) {
+            const newQty = item.quantity + delta;
+            return newQty > 0 ? { ...item, quantity: newQty } : null;
+          }
+          return item;
+        })
+        .filter(Boolean)
+    );
+  };
+
+  // --- تصفية البحث والأقسام ---
+  const filteredProducts = useMemo(() => {
+    return products.filter((p) => {
+      const matchesCategory = selectedCategory === "all" || p.category === selectedCategory;
+      const matchesSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase());
+      return matchesCategory && matchesSearch;
+    });
+  }, [products, selectedCategory, searchQuery]);
+
+  // --- منتجات التحليلات للأدمن ---
+  const topSellers = useMemo(() => {
+    return [...products].sort((a, b) => b.salesCount - a.salesCount).slice(0, 5);
+  }, [products]);
+
+  const staleProducts = useMemo(() => {
+    return [...products].filter((p) => p.salesCount < 20 || p.stockCartons < 10);
+  }, [products]);
+
+  // --- إتمام الطلب وتوليد بطاقة المندوب ---
+  const handleCheckout = () => {
+    if (cart.length === 0) return;
+
+    // اختيار مندوب عشوائي أو بحسب الحي
+    const courier = COURIERS[Math.floor(Math.random() * COURIERS.length)];
+
+    const orderData = {
+      orderId: "AS-" + Math.floor(100000 + Math.random() * 900000),
+      date: new Date().toLocaleString("ar-YE"),
+      items: [...cart],
+      totalYER,
+      totalSAR,
+      paymentMethod,
+      deliveryZone,
+      selectedNeighborhood,
+      courier,
+      clientName: user ? user.name : "عميل عادي (زائر)",
+      clientNotes
+    };
+
+    // خصم المخزون
+    setProducts((prev) =>
+      prev.map((prod) => {
+        const itemInCart = cart.find((c) => c.id === prod.id);
+        if (itemInCart) {
+          const deductedCartons = itemInCart.isHalf ? Math.ceil(itemInCart.quantity / 2) : itemInCart.quantity;
+          const newStock = Math.max(0, prod.stockCartons - deductedCartons);
+          return { ...prod, stockCartons: newStock, salesCount: prod.salesCount + itemInCart.quantity };
+        }
+        return prod;
+      })
+    );
+
+    setCompletedOrder(orderData);
+    setCart([]);
+    setIsCartOpen(false);
+  };
+
+  // --- إرسال الطلب عبر الواتساب للمبيعات (+967736520627) ---
+  const sendWhatsAppOrder = () => {
+    if (!completedOrder) return;
+
+    const methodTitle =
+      completedOrder.paymentMethod === "haseb"
+        ? "سداد عبر خدمة حاسب / بنك الكريمي 💳"
+        : completedOrder.paymentMethod === "credit"
+        ? "طلب بالأجل (عميل معتمد) 📝"
+        : "تحويل مباشر إلى الحساب البنكي 🏦";
+
+    let text = `🛒 *طلب جديد - محلات علي صادق للتجارة العامة*\n`;
+    text += `----------------------------------------\n`;
+    text += `📑 *رقم الفاتورة:* ${completedOrder.orderId}\n`;
+    text += `👤 *اسم العميل:* ${completedOrder.clientName}\n`;
+    text += `📍 *موقع التوصيل:* تعز - ${completedOrder.selectedNeighborhood}\n`;
+    text += `💳 *طريقة الدفع:* ${methodTitle}\n\n`;
+
+    text += `📦 *تفاصيل المنتجات:* \n`;
+    completedOrder.items.forEach((item, idx) => {
+      text += `${idx + 1}. ${item.name} (${item.unitTitle}) × ${item.quantity} = ${
+        currency === "YER"
+          ? (item.priceYER * item.quantity).toLocaleString() + " YER"
+          : (item.priceSAR * item.quantity).toLocaleString() + " SAR"
+      }\n`;
+    });
+
+    text += `\n----------------------------------------\n`;
+    text += `💰 *الإجمالي النهائي (ريال يمني):* ${completedOrder.totalYER.toLocaleString()} YER\n`;
+    text += `🇸🇦 *الإجمالي النهائي (ريال سعودي):* ${completedOrder.totalSAR.toLocaleString()} SAR\n`;
+    text += `🚚 *مندوب التوصيل المخصص:* ${completedOrder.courier.name} (${completedOrder.courier.phone})\n`;
+    if (completedOrder.clientNotes) text += `📝 *ملاحظات العميل:* ${completedOrder.clientNotes}\n`;
+    text += `----------------------------------------\n`;
+    text += `يرجى تأكيد واستلام الطلب فوراً من قسم المبيعات.`;
+
+    const encoded = encodeURIComponent(text);
+    window.open(`https://wa.me/967736520627?text=${encoded}`, "_blank");
+  };
+
+  // --- لوحة التحكم: إضافة وتعديل منتج ---
+  const handleSaveProduct = (e) => {
+    e.preventDefault();
+    if (!newProd.name || !newProd.priceYER) return;
+
+    if (editingProductId) {
+      setProducts((prev) =>
+        prev.map((p) =>
+          p.id === editingProductId
+            ? {
+                ...p,
+                name: newProd.name,
+                category: newProd.category,
+                unitType: newProd.unitType,
+                priceYER: Number(newProd.priceYER),
+                priceSAR: Number(newProd.priceSAR),
+                stockCartons: Number(newProd.stockCartons),
+                expiryDate: newProd.expiryDate || "2027-01-01",
+                imageUrl: newProd.imageUrl || "https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&q=80&w=400"
+              }
+            : p
+        )
+      );
+      setEditingProductId(null);
+    } else {
+      const created = {
+        id: Date.now(),
+        name: newProd.name,
+        category: newProd.category,
+        unitType: newProd.unitType,
+        priceYER: Number(newProd.priceYER),
+        priceSAR: Number(newProd.priceSAR),
+        stockCartons: Number(newProd.stockCartons) || 10,
+        expiryDate: newProd.expiryDate || "2027-01-01",
+        imageUrl: newProd.imageUrl || "https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&q=80&w=400",
+        salesCount: 0,
+        isPopular: false
+      };
+      setProducts([created, ...products]);
+    }
+
+    setNewProd({
+      name: "",
+      category: "staples",
+      unitType: "كرتون",
+      priceYER: "",
+      priceSAR: "",
+      stockCartons: "",
+      expiryDate: "",
+      imageUrl: ""
+    });
+  };
+
+  const handleEditClick = (p) => {
+    setEditingProductId(p.id);
+    setNewProd({
+      name: p.name,
+      category: p.category,
+      unitType: p.unitType,
+      priceYER: p.priceYER,
+      priceSAR: p.priceSAR,
+      stockCartons: p.stockCartons,
+      expiryDate: p.expiryDate,
+      imageUrl: p.imageUrl
+    });
+  };
+
+  const handleDeleteProduct = (id) => {
+    if (confirm("هل أنت تأكد من حذف هذا المنتج نهائياً من المخزون؟")) {
+      setProducts((prev) => prev.filter((p) => p.id !== id));
+    }
+  };
+
+  const toggleCreditApproval = (email) => {
+    setApprovedUsers((prev) =>
+      prev.map((u) => (u.email === email ? { ...u, approved: !u.approved } : u))
+    );
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC] text-[#0F2137] font-sans dir-rtl" dir="rtl">
+      {/* ================= HEADER / شريط العناوين والتنقل ================= */}
+      <header className="sticky top-0 z-40 bg-[#0F2137] text-white shadow-xl border-b border-[#34D399]/20">
+        {/* الشريط العلوي للمعلومات والعملة */}
+        <div className="bg-[#0A1625] text-xs py-1.5 px-4">
+          <div className="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2">
+            <div className="flex items-center gap-4 text-gray-300">
+              <span className="flex items-center gap-1">
+                <MapPin className="w-3.5 h-3.5 text-[#34D399]" />
+                تعز - المركز الرئيسي أسفل سوق ديلوكس
+              </span>
+              <span className="hidden md:flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5 text-[#34D399]" />
+                خدمة الجملة والتجزئة المباشرة
+              </span>
+            </div>
+            <div className="flex items-center gap-3">
+              {/* محول العملة YER / SAR */}
+              <div className="flex items-center bg-[#0F2137] rounded-lg p-0.5 border border-[#34D399]/30">
+                <button
+                  onClick={() => setCurrency("YER")}
+                  className={`px-2 py-0.5 text-xs rounded-md transition-all font-bold ${
+                    currency === "YER"
+                      ? "bg-[#34D399] text-[#0F2137]"
+                      : "text-gray-300 hover:text-white"
+                  }`}
+                >
+                  ريال يمني (YER)
+                </button>
+                <button
+                  onClick={() => setCurrency("SAR")}
+                  className={`px-2 py-0.5 text-xs rounded-md transition-all font-bold ${
+                    currency === "SAR"
+                      ? "bg-[#34D399] text-[#0F2137]"
+                      : "text-gray-300 hover:text-white"
+                  }`}
+                >
+                  ريال سعودي (SAR)
+                </button>
+              </div>
+
+              {/* أزرار تسجيل الدخول وحساب المستخدم */}
+              {user ? (
+                <div className="flex items-center gap-2">
+                  <span className="bg-[#34D399]/20 text-[#34D399] text-xs px-2.5 py-0.5 rounded-full flex items-center gap-1 font-semibold">
+                    <UserCheck className="w-3 h-3" />
+                    {user.name} ({user.role === "admin" ? "أدمن" : user.role === "credit" ? "عميل أجل" : "عميل"})
+                  </span>
+                  <button
+                    onClick={handleLogout}
+                    className="text-red-400 hover:text-red-300 p-1 title='تسجيل خروج'"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={() => setLoginModalOpen(true)}
+                  className="flex items-center gap-1 text-xs text-[#34D399] hover:underline font-bold bg-[#34D399]/10 px-2.5 py-1 rounded-md border border-[#34D399]/30"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  تسجيل الدخول / أدمن
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* الشريط الرئيسي للهوية واللوجو */}
+        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 cursor-pointer" onClick={() => setActiveTab("store")}>
+            <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-[#0F2137] to-[#1E3A8A] border-2 border-[#34D399] flex items-center justify-center p-1.5 shadow-lg relative overflow-hidden group">
+              <Box className="w-7 h-7 text-[#34D399] transform group-hover:scale-110 transition-transform" />
+              <div className="absolute -bottom-1 -right-1 bg-[#34D399] text-[#0F2137] rounded-full p-0.5">
+                <ShoppingCart className="w-3 h-3" />
+              </div>
+            </div>
+            <div>
+              <h1 className="text-xl md:text-2xl font-black tracking-tight text-white flex items-center gap-2">
+                محلات علي صادق
+                <span className="text-xs bg-[#34D399] text-[#0F2137] px-2 py-0.5 rounded-full font-extrabold">
+                  جملة & تجزئة
+                </span>
+              </h1>
+              <p className="text-xs text-gray-300">للتجارة العامة والسلع التموينية - تعز</p>
+            </div>
+          </div>
+
+          {/* التنقل بين المتجر ولواحة التحكم السريعة */}
+          <div className="flex items-center gap-3">
+            {user && user.role === "admin" && (
+              <div className="flex bg-[#0A1625] p-1 rounded-xl border border-gray-700">
+                <button
+                  onClick={() => setActiveTab("store")}
+                  className={`px-3 py-1.5 text-xs font-bold rounded-lg flex items-center gap-1.5 transition-all ${
+                    activeTab === "store"
+                      ? "bg-[#34D399] text-[#0F2137]"
+                      : "text-gray-300 hover:text-white"
+                  }`}
+                >
+                  <ShoppingBag className="w-4 h-4" />
+                  المتجر
+                </button>
+                <button
+                  onClick={() => setActiveTab("admin")}
+                  className={`px-3 py-1.5 text-xs font-bold rounded-lg flex items-center gap-1.5 transition-all ${
+                    activeTab === "admin"
+                      ? "bg-[#34D399] text-[#0F2137]"
+                      : "text-gray-300 hover:text-white"
+                  }`}
+                >
+                  <BarChart3 className="w-4 h-4" />
+                  لوحة التحكم
+                </button>
+              </div>
+            )}
+
+            {/* زر السلة العائم السريع */}
+            <button
+              onClick={() => setIsCartOpen(true)}
+              className="relative bg-gradient-to-r from-[#34D399] to-emerald-400 text-[#0F2137] font-extrabold px-4 py-2.5 rounded-xl shadow-lg hover:brightness-110 active:scale-95 transition-all flex items-center gap-2"
+            >
+              <ShoppingCart className="w-5 h-5" />
+              <span className="hidden sm:inline">سلة الطلبات</span>
+              {cart.length > 0 && (
+                <span className="bg-[#0F2137] text-[#34D399] text-xs w-5 h-5 rounded-full flex items-center justify-center font-black animate-bounce">
+                  {cart.reduce((a, c) => a + c.quantity, 0)}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* ================= MAIN CONTENT AREA ================= */}
+      <main className="max-w-7xl mx-auto px-4 py-6">
+        {activeTab === "store" ? (
+          <>
+            {/* HERO HERO SECTION / بنر الترحيب والعروض */}
+            <div className="relative rounded-3xl bg-gradient-to-r from-[#0F2137] via-[#1A365D] to-[#0F2137] text-white p-6 md:p-10 mb-8 shadow-2xl border border-[#34D399]/30 overflow-hidden">
+              <div className="absolute top-0 right-0 w-96 h-96 bg-[#34D399]/10 rounded-full blur-3xl pointer-events-none"></div>
+              <div className="relative z-10 grid md:grid-cols-3 gap-6 items-center">
+                <div className="md:col-span-2 space-y-3">
+                  <div className="inline-flex items-center gap-2 bg-[#34D399]/20 text-[#34D399] px-3 py-1 rounded-full text-xs font-bold border border-[#34D399]/30">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    الموزع المعتمد للسلع التموينية والجملة بتعز
+                  </div>
+                  <h2 className="text-2xl md:text-4xl font-black leading-tight">
+                    محلات علي صادق للتجارة العامة
+                  </h2>
+                  <p className="text-sm md:text-base text-gray-300 leading-relaxed">
+                    نوفر كافة أصناف المواد الغذائية، التموين، المعلبات، المنظفات، والزيوت
+                    بأفضل أسعار الجملة (بالكرتون، نصف الكرتون، والأكياس 50 كجم/25 كجم).
+                  </p>
+                  <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-[#34D399] pt-2">
+                    <div className="flex items-center gap-1.5 bg-[#0A1625]/60 px-3 py-1.5 rounded-lg border border-gray-700">
+                      <Truck className="w-4 h-4" />
+                      توصيل لكافة أحياء مدينة تعز
+                    </div>
+                    <div className="flex items-center gap-1.5 bg-[#0A1625]/60 px-3 py-1.5 rounded-lg border border-gray-700">
+                      <ShieldCheck className="w-4 h-4" />
+                      خيارات الدفع بالأجل للعملاء المعتمدين
+                    </div>
+                  </div>
+                </div>
+
+                {/* كارت مباشر للتواصل مع علي صادق */}
+                <div className="bg-[#0A1625]/80 p-5 rounded-2xl border border-[#34D399]/30 text-center space-y-3 shadow-xl">
+                  <div className="w-12 h-12 rounded-full bg-[#34D399]/20 text-[#34D399] mx-auto flex items-center justify-center">
+                    <PhoneCall className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-sm text-white">إدارة المبيعات المباشرة</h4>
+                    <p className="text-xs text-gray-400">علي صادق</p>
+                    <p className="text-lg font-black text-[#34D399] dir-ltr mt-1">+967 736 520 627</p>
+                  </div>
+                  <a
+                    href="https://wa.me/967736520627"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="block w-full py-2 bg-[#34D399] text-[#0F2137] text-xs font-black rounded-xl hover:brightness-110 transition-all shadow-md"
+                  >
+                    تواصل مباشرة عبر الواتساب
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            {/* SEARCH & FILTERS / شريط البحث وتصفية الأقسام */}
+            <div className="space-y-4 mb-8">
+              <div className="flex flex-col md:flex-row gap-3 justify-between items-center bg-white p-4 rounded-2xl shadow-sm border border-gray-200">
+                {/* حقل البحث */}
+                <div className="relative w-full md:w-96">
+                  <Search className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="ابحث عن منتج (أرز، سكر، دقيق، تونة، شاي...)"
+                    className="w-full pr-10 pl-4 py-2.5 rounded-xl border border-gray-300 focus:border-[#34D399] focus:ring-2 focus:ring-[#34D399]/20 text-sm outline-none transition-all"
+                  />
+                  {searchQuery && (
+                    <button
+                      onClick={() => setSearchQuery("")}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+
+                {/* خيارات العرض والإشعارات */}
+                <div className="flex items-center gap-2 text-xs font-semibold text-gray-600 w-full md:w-auto justify-end">
+                  <span className="bg-gray-100 px-3 py-1.5 rounded-lg border border-gray-200">
+                    عدد المنتجات المعروضة: <strong className="text-[#0F2137]">{filteredProducts.length}</strong>
+                  </span>
+                </div>
+              </div>
+
+              {/* أزرار الأقسام الأربعة الرئيسية */}
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5">
+                <button
+                  onClick={() => setSelectedCategory("all")}
+                  className={`p-3.5 rounded-2xl text-xs font-black transition-all flex flex-col items-center gap-1.5 border ${
+                    selectedCategory === "all"
+                      ? "bg-[#0F2137] text-[#34D399] border-[#0F2137] shadow-lg scale-[1.02]"
+                      : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50"
+                  }`}
+                >
+                  <span className="text-xl">🏬</span>
+                  <span>كافة الأصناف</span>
+                </button>
+
+                {INITIAL_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat.id}
+                    onClick={() => setSelectedCategory(cat.id)}
+                    className={`p-3.5 rounded-2xl text-xs font-black transition-all flex flex-col items-center text-center gap-1.5 border ${
+                      selectedCategory === cat.id
+                        ? "bg-[#0F2137] text-[#34D399] border-[#0F2137] shadow-lg scale-[1.02]"
+                        : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50"
+                    }`}
+                  >
+                    <span className="text-xl">{cat.icon}</span>
+                    <span>{cat.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* PRODUCT GRID / شبكة عرض المنتجات */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              {filteredProducts.map((product) => {
+                const isOutOfStock = product.stockCartons <= 0;
+                const price = currency === "YER" ? product.priceYER : product.priceSAR;
+                const currencyLabel = currency === "YER" ? "YER" : "SAR";
+
+                return (
+                  <div
+                    key={product.id}
+                    className={`bg-white rounded-2xl overflow-hidden border transition-all duration-300 flex flex-col justify-between shadow-sm hover:shadow-xl relative group ${
+                      isOutOfStock ? "border-red-200 opacity-80" : "border-gray-200 hover:border-[#34D399]"
+                    }`}
+                  >
+                    {/* وسم نفاد المخزون أو الأكثر مبيعاً */}
+                    <div className="absolute top-3 right-3 z-10 flex flex-col gap-1">
+                      {isOutOfStock ? (
+                        <span className="bg-red-600 text-white text-[10px] font-black px-2.5 py-1 rounded-full shadow">
+                          نفدت الكمية بالمخزن
+                        </span>
+                      ) : product.stockCartons < 10 ? (
+                        <span className="bg-amber-500 text-white text-[10px] font-black px-2.5 py-1 rounded-full shadow">
+                          متبقي {product.stockCartons} فقط!
+                        </span>
+                      ) : null}
+
+                      {product.isPopular && !isOutOfStock && (
+                        <span className="bg-[#0F2137] text-[#34D399] text-[10px] font-black px-2.5 py-1 rounded-full border border-[#34D399]/40 shadow">
+                          🔥 الأكثر طلباً
+                        </span>
+                      )}
+                    </div>
+
+                    <div>
+                      {/* صورة المنتج */}
+                      <div className="relative h-48 bg-gray-100 overflow-hidden">
+                        <img
+                          src={product.imageUrl}
+                          alt={product.name}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                        <div className="absolute bottom-2 left-2 bg-[#0F2137]/80 backdrop-blur-md text-white text-[11px] px-2.5 py-1 rounded-lg font-semibold">
+                          {product.unitType}
+                        </div>
+                      </div>
+
+                      {/* تفاصيل المنتج */}
+                      <div className="p-4 space-y-2">
+                        <h3 className="font-bold text-sm text-[#0F2137] leading-snug line-clamp-2 min-h-[40px]">
+                          {product.name}
+                        </h3>
+
+                        <div className="flex items-center justify-between text-xs text-gray-500 border-t border-b border-gray-100 py-1.5">
+                          <span>الصلاحية: <strong className="text-gray-700">{product.expiryDate}</strong></span>
+                          <span>المخزون: <strong className="text-[#0F2137]">{product.stockCartons} كرتون</strong></span>
+                        </div>
+
+                        {/* سعر المنتج بالعملتين */}
+                        <div className="bg-emerald-50/60 p-2.5 rounded-xl border border-emerald-100 mt-2 space-y-1">
+                          <div className="flex justify-between items-center text-xs">
+                            <span className="text-gray-600 font-medium">السعر (ريال يمني):</span>
+                            <span className="font-black text-[#0F2137] text-sm">
+                              {product.priceYER.toLocaleString()} YER
+                            </span>
+                          </div>
+                          <div className="flex justify-between items-center text-xs text-emerald-800">
+                            <span className="font-medium">السعر (ريال سعودي):</span>
+                            <span className="font-bold text-xs">
+                              {product.priceSAR.toLocaleString()} SAR
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* أزرار الإضافة إلى السلة (كرتون كامل أو نصف كرتون) */}
+                    <div className="p-4 pt-0 space-y-2">
+                      <button
+                        onClick={() => addToCart(product, false)}
+                        disabled={isOutOfStock}
+                        className={`w-full py-2.5 rounded-xl font-black text-xs transition-all flex items-center justify-center gap-1.5 shadow-md ${
+                          isOutOfStock
+                            ? "bg-gray-200 text-gray-400 cursor-not-allowed"
+                            : "bg-[#0F2137] text-[#34D399] hover:bg-[#1A365D] active:scale-95"
+                        }`}
+                      >
+                        <Plus className="w-4 h-4" />
+                        إضافة كرتون كامل ({price.toLocaleString()} {currencyLabel})
+                      </button>
+
+                      {/* إمكانية طلب نصف كرتون للمعلبات والأصناف المناسبة */}
+                      {product.unitType.includes("كرتون") && (
+                        <button
+                          onClick={() => addToCart(product, true)}
+                          disabled={isOutOfStock}
+                          className={`w-full py-1.5 rounded-lg text-[11px] font-bold border transition-all flex items-center justify-center gap-1 ${
+                            isOutOfStock
+                              ? "bg-gray-100 text-gray-300 border-gray-200 cursor-not-allowed"
+                              : "border-[#0F2137]/30 text-[#0F2137] hover:bg-emerald-50"
+                          }`}
+                        >
+                          طلب (نصف كرتون)
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {filteredProducts.length === 0 && (
+              <div className="bg-white rounded-3xl p-12 text-center border border-gray-200 max-w-md mx-auto my-12 space-y-3">
+                <div className="w-16 h-16 bg-gray-100 text-gray-400 rounded-full flex items-center justify-center mx-auto">
+                  <Search className="w-8 h-8" />
+                </div>
+                <h3 className="font-bold text-[#0F2137]">لم نجد منتجات تطابق بحثك</h3>
+                <p className="text-xs text-gray-500">جرب البحث بكلمات أخرى أو تصفح الأقسام الرئيسية.</p>
+                <button
+                  onClick={() => {
+                    setSelectedCategory("all");
+                    setSearchQuery("");
+                  }}
+                  className="px-4 py-2 bg-[#34D399] text-[#0F2137] font-bold text-xs rounded-xl hover:brightness-110"
+                >
+                  إعادة عرض كافة الأصناف
+                </button>
+              </div>
+            )}
+          </>
+        ) : (
+          /* ================= ADMIN DASHBOARD / لوحة التحكم والأدمن ================= */
+          <div className="space-y-8">
+            {/* شريط معلومات الأدمن الإحصائي */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl bg-emerald-100 text-[#0F2137] flex items-center justify-center font-bold">
+                  <Box className="w-6 h-6" />
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 font-semibold">إجمالي الأصناف بالمخزن</p>
+                  <h3 className="text-xl font-black text-[#0F2137]">{products.length} منتج</h3>
+                </div>
+              </div>
+
+              <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl bg-blue-100 text-blue-800 flex items-center justify-center font-bold">
+                  <TrendingUp className="w-6 h-6" />
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 font-semibold">المنتجات الأكثر مبيعاً</p>
+                  <h3 className="text-xl font-black text-[#0F2137]">{topSellers.length} أصناف</h3>
+                </div>
+              </div>
+
+              <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center font-bold">
+                  <AlertTriangle className="w-6 h-6" />
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 font-semibold">أصناف راكدة / مخزون منخفض</p>
+                  <h3 className="text-xl font-black text-amber-700">{staleProducts.length} أصناف</h3>
+                </div>
+              </div>
+
+              <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl bg-purple-100 text-purple-800 flex items-center justify-center font-bold">
+                  <Users className="w-6 h-6" />
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 font-semibold">العملاء المعتمدين (أجل)</p>
+                  <h3 className="text-xl font-black text-[#0F2137]">
+                    {approvedUsers.filter((u) => u.approved).length} عميل
+                  </h3>
+                </div>
+              </div>
+            </div>
+
+            {/* قسم التحليلات الذكية (المنتجات الأكثر طلباً والمنتجات الراكدة) */}
+            <div className="grid md:grid-cols-2 gap-6">
+              {/* الأكثر طلباً (Best Sellers) */}
+              <div className="bg-white p-6 rounded-3xl border border-gray-200 shadow-sm space-y-4">
+                <div className="flex items-center justify-between border-b pb-3">
+                  <h3 className="font-extrabold text-base text-[#0F2137] flex items-center gap-2">
+                    <BarChart3 className="w-5 h-5 text-[#34D399]" />
+                    المنتجات الأكثر طلباً وحركة (Best Sellers)
+                  </h3>
+                  <span className="text-xs bg-emerald-100 text-emerald-800 font-bold px-2.5 py-0.5 rounded-full">
+                    محدث لحظياً
+                  </span>
+                </div>
+
+                <div className="space-y-3">
+                  {topSellers.map((item, idx) => (
+                    <div key={item.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-100">
+                      <div className="flex items-center gap-3">
+                        <span className="w-6 h-6 rounded-full bg-[#0F2137] text-[#34D399] font-black text-xs flex items-center justify-center">
+                          {idx + 1}
+                        </span>
+                        <div>
+                          <h4 className="text-xs font-bold text-[#0F2137]">{item.name}</h4>
+                          <p className="text-[10px] text-gray-500">{item.unitType}</p>
+                        </div>
+                      </div>
+                      <div className="text-left">
+                        <span className="text-xs font-black text-emerald-600 block">{item.salesCount} طلب</span>
+                        <span className="text-[10px] text-gray-400">المتبقي: {item.stockCartons} كرتون</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* المنتجات الراكدة (Stale / Low Demand Items) */}
+              <div className="bg-white p-6 rounded-3xl border border-gray-200 shadow-sm space-y-4">
+                <div className="flex items-center justify-between border-b pb-3">
+                  <h3 className="font-extrabold text-base text-[#0F2137] flex items-center gap-2">
+                    <AlertTriangle className="w-5 h-5 text-amber-500" />
+                    المنتجات الراكدة بطيئة الحركة
+                  </h3>
+                  <span className="text-xs bg-amber-100 text-amber-800 font-bold px-2.5 py-0.5 rounded-full">
+                    تتطلب عروض ترويجية
+                  </span>
+                </div>
+
+                <div className="space-y-3">
+                  {staleProducts.length > 0 ? (
+                    staleProducts.map((item) => (
+                      <div key={item.id} className="flex items-center justify-between p-3 bg-amber-50/50 rounded-xl border border-amber-100">
+                        <div>
+                          <h4 className="text-xs font-bold text-[#0F2137]">{item.name}</h4>
+                          <p className="text-[10px] text-amber-700">ملاحظة: المبيعات القليلة مقارنة بالمخزون</p>
+                        </div>
+                        <div className="text-left">
+                          <span className="text-xs font-bold text-amber-800 block">{item.salesCount} مبيعات فقط</span>
+                          <span className="text-[10px] text-gray-500">المخزون: {item.stockCartons}</span>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-xs text-gray-500 text-center py-6">لا توجد منتجات راكدة حالياً.</p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* نموذج إضافة / تعديل منتج في المخزون */}
+            <div className="bg-white p-6 rounded-3xl border border-gray-200 shadow-sm space-y-4">
+              <h3 className="font-extrabold text-base text-[#0F2137] flex items-center gap-2 border-b pb-3">
+                <Plus className="w-5 h-5 text-[#34D399]" />
+                {editingProductId ? "تعديل بيانات المنتج والمخزون" : "إضافة منتج جديد لمخزون المتجر"}
+              </h3>
+
+              <form onSubmit={handleSaveProduct} className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">اسم المنتج التفصيلي</label>
+                  <input
+                    type="text"
+                    required
+                    value={newProd.name}
+                    onChange={(e) => setNewProd({ ...newProd, name: e.target.value })}
+                    placeholder="مثال: أرز الشحرور مزة 40 كجم"
+                    className="w-full p-2.5 rounded-xl border border-gray-300 focus:border-[#34D399] outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">القسم الرئيسي</label>
+                  <select
+                    value={newProd.category}
+                    onChange={(e) => setNewProd({ ...newProd, category: e.target.value })}
+                    className="w-full p-2.5 rounded-xl border border-gray-300 focus:border-[#34D399] outline-none bg-white"
+                  >
+                    {INITIAL_CATEGORIES.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">نوع التعبئة / وحدة البيع</label>
+                  <input
+                    type="text"
+                    required
+                    value={newProd.unitType}
+                    onChange={(e) => setNewProd({ ...newProd, unitType: e.target.value })}
+                    placeholder="مثال: كرتون / كيس 50 كجم / شدة"
+                    className="w-full p-2.5 rounded-xl border border-gray-300 focus:border-[#34D399] outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">السعر بالريال اليمني (YER)</label>
+                  <input
+                    type="number"
+                    required
+                    value={newProd.priceYER}
+                    onChange={(e) => setNewProd({ ...newProd, priceYER: e.target.value })}
+                    placeholder="45000"
+                    className="w-full p-2.5 rounded-xl border border-gray-300 focus:border-[#34D399] outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">السعر بالريال السعودي (SAR)</label>
+                  <input
+                    type="number"
+                    required
+                    value={newProd.priceSAR}
+                    onChange={(e) => setNewProd({ ...newProd, priceSAR: e.target.value })}
+                    placeholder="120"
+                    className="w-full p-2.5 rounded-xl border border-gray-300 focus:border-[#34D399] outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">عدد الكراتين / الأكياس بالمخزن</label>
+                  <input
+                    type="number"
+                    required
+                    value={newProd.stockCartons}
+                    onChange={(e) => setNewProd({ ...newProd, stockCartons: e.target.value })}
+                    placeholder="50"
+                    className="w-full p-2.5 rounded-xl border border-gray-300 focus:border-[#34D399] outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">تاريخ انتهاء الصلاحية</label>
+                  <input
+                    type="date"
+                    value={newProd.expiryDate}
+                    onChange={(e) => setNewProd({ ...newProd, expiryDate: e.target.value })}
+                    className="w-full p-2.5 rounded-xl border border-gray-300 focus:border-[#34D399] outline-none"
+                  />
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block font-bold text-gray-700 mb-1">رابط صورة المنتج (أو التقاط من الجهاز)</label>
+                  <input
+                    type="text"
+                    value={newProd.imageUrl}
+                    onChange={(e) => setNewProd({ ...newProd, imageUrl: e.target.value })}
+                    placeholder="https://images.unsplash.com/..."
+                    className="w-full p-2.5 rounded-xl border border-gray-300 focus:border-[#34D399] outline-none"
+                  />
+                </div>
+
+                <div className="md:col-span-3 flex justify-end gap-2 pt-2">
+                  {editingProductId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingProductId(null);
+                        setNewProd({
+                          name: "",
+                          category: "staples",
+                          unitType: "كرتون",
+                          priceYER: "",
+                          priceSAR: "",
+                          stockCartons: "",
+                          expiryDate: "",
+                          imageUrl: ""
+                        });
+                      }}
+                      className="px-4 py-2 bg-gray-200 text-gray-700 font-bold rounded-xl"
+                    >
+                      إلغاء التعديل
+                    </button>
+                  )}
+
+                  <button
+                    type="submit"
+                    className="px-6 py-2.5 bg-[#0F2137] text-[#34D399] font-black rounded-xl hover:bg-[#1A365D] shadow-md transition-all"
+                  >
+                    {editingProductId ? "تحديث بيانات المنتج" : "حفظ وإضافة المنتج للمخزن"}
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            {/* إدارة العملاء المعتمدين وتفعيل الشراء بالأجل */}
+            <div className="bg-white p-6 rounded-3xl border border-gray-200 shadow-sm space-y-4">
+              <h3 className="font-extrabold text-base text-[#0F2137] flex items-center gap-2 border-b pb-3">
+                <UserCheck className="w-5 h-5 text-purple-600" />
+                إدارة العملاء وتفعيل خيار (الشراء بالأجل)
+              </h3>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-right">
+                  <thead>
+                    <tr className="bg-gray-50 border-b text-gray-600">
+                      <th className="p-3">اسم التجاري / المحل</th>
+                      <th className="p-3">البريد الإلكتروني</th>
+                      <th className="p-3">سقف الائتمان (YER)</th>
+                      <th className="p-3">حالة واعتماد الأجل</th>
+                      <th className="p-3 text-center">الإجراء</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {approvedUsers.map((u) => (
+                      <tr key={u.email} className="border-b hover:bg-gray-50/50">
+                        <td className="p-3 font-bold text-[#0F2137]">{u.name}</td>
+                        <td className="p-3 text-gray-500 dir-ltr">{u.email}</td>
+                        <td className="p-3 font-semibold text-emerald-700">
+                          {u.limitYER.toLocaleString()} YER
+                        </td>
+                        <td className="p-3">
+                          {u.approved ? (
+                            <span className="bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full font-bold">
+                              معتمد للشراء بالأجل ✅
+                            </span>
+                          ) : (
+                            <span className="bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full font-bold">
+                              غير مفعل (دفع كاش/حاسب)
+                            </span>
+                          )}
+                        </td>
+                        <td className="p-3 text-center">
+                          <button
+                            onClick={() => toggleCreditApproval(u.email)}
+                            className={`px-3 py-1.5 rounded-lg font-bold text-xs transition-all ${
+                              u.approved
+                                ? "bg-red-100 text-red-700 hover:bg-red-200"
+                                : "bg-emerald-600 text-white hover:bg-emerald-700"
+                            }`}
+                          >
+                            {u.approved ? "إلغاء خاصية الأجل" : "اعتماد العميل بالأجل"}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* جدول إدارة كامل المنتجات بالمخزن */}
+            <div className="bg-white p-6 rounded-3xl border border-gray-200 shadow-sm space-y-4">
+              <h3 className="font-extrabold text-base text-[#0F2137] flex items-center justify-between border-b pb-3">
+                <span>سجل وقائمة المخزون الحالي</span>
+                <span className="text-xs text-gray-500 font-normal">إجمالي الاصناف: {products.length}</span>
+              </h3>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-right">
+                  <thead>
+                    <tr className="bg-gray-50 border-b text-gray-600">
+                      <th className="p-3">المنتج</th>
+                      <th className="p-3">القسم</th>
+                      <th className="p-3">السعر (YER)</th>
+                      <th className="p-3">السعر (SAR)</th>
+                      <th className="p-3">المخزون</th>
+                      <th className="p-3">المبيعات</th>
+                      <th className="p-3 text-center">تعديل/حذف</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {products.map((p) => (
+                      <tr key={p.id} className="border-b hover:bg-gray-50">
+                        <td className="p-3 flex items-center gap-2">
+                          <img src={p.imageUrl} className="w-8 h-8 rounded-lg object-cover" />
+                          <span className="font-bold text-[#0F2137]">{p.name}</span>
+                        </td>
+                        <td className="p-3 text-gray-500">
+                          {INITIAL_CATEGORIES.find((c) => c.id === p.category)?.name}
+                        </td>
+                        <td className="p-3 font-bold text-emerald-700">{p.priceYER.toLocaleString()}</td>
+                        <td className="p-3 font-bold text-blue-700">{p.priceSAR.toLocaleString()}</td>
+                        <td className="p-3">
+                          <span
+                            className={`px-2 py-0.5 rounded font-bold ${
+                              p.stockCartons === 0
+                                ? "bg-red-100 text-red-700"
+                                : p.stockCartons < 10
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-emerald-50 text-emerald-800"
+                            }`}
+                          >
+                            {p.stockCartons} كرتون
+                          </span>
+                        </td>
+                        <td className="p-3 font-semibold">{p.salesCount}</td>
+                        <td className="p-3 text-center space-x-1 space-x-reverse">
+                          <button
+                            onClick={() => handleEditClick(p)}
+                            className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg"
+                            title="تعديل"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleDeleteProduct(p.id)}
+                            className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg"
+                            title="حذف"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* ================= MODAL / نافذة السلة والشراء ================= */}
+      {isCartOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex justify-end">
+          <div className="w-full max-w-md bg-white h-full shadow-2xl flex flex-col justify-between animate-in slide-in-from-left duration-300">
+            {/* رأس السلة */}
+            <div className="bg-[#0F2137] text-white p-4 flex items-center justify-between border-b border-[#34D399]/30">
+              <div className="flex items-center gap-2">
+                <ShoppingCart className="w-5 h-5 text-[#34D399]" />
+                <h3 className="font-extrabold text-base">سلة طلبات الجملة</h3>
+              </div>
+              <button
+                onClick={() => setIsCartOpen(false)}
+                className="text-gray-400 hover:text-white p-1 rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* محتويات السلة */}
+            <div className="p-4 overflow-y-auto flex-1 space-y-4">
+              {cart.length === 0 ? (
+                <div className="text-center py-16 text-gray-400 space-y-3">
+                  <ShoppingBag className="w-12 h-12 mx-auto stroke-1" />
+                  <p className="text-sm">السلة فارغة حالياً. أضف بعض المنتجات!</p>
+                </div>
+              ) : (
+                <>
+                  <div className="space-y-3">
+                    {cart.map((item) => (
+                      <div
+                        key={`${item.id}-${item.isHalf}`}
+                        className="bg-gray-50 p-3 rounded-2xl border border-gray-200 flex items-center justify-between gap-3"
+                      >
+                        <div className="flex items-center gap-3">
+                          <img src={item.imageUrl} className="w-12 h-12 rounded-xl object-cover" />
+                          <div>
+                            <h4 className="font-bold text-xs text-[#0F2137]">{item.name}</h4>
+                            <span className="text-[11px] text-gray-500 block">
+                              {item.unitTitle} ({currency === "YER" ? `${item.priceYER.toLocaleString()} YER` : `${item.priceSAR.toLocaleString()} SAR`})
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* التحكم بالكمية */}
+                        <div className="flex items-center gap-2 bg-white px-2 py-1 rounded-xl border border-gray-200">
+                          <button
+                            onClick={() => updateCartQty(item.id, item.isHalf, -1)}
+                            className="text-gray-600 hover:text-red-600 font-bold px-1"
+                          >
+                            -
+                          </button>
+                          <span className="text-xs font-black text-[#0F2137]">{item.quantity}</span>
+                          <button
+                            onClick={() => updateCartQty(item.id, item.isHalf, 1)}
+                            className="text-gray-600 hover:text-emerald-600 font-bold px-1"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* إعدادات الدفع والتوصيل */}
+                  <div className="bg-emerald-50/50 p-4 rounded-2xl border border-emerald-100 space-y-3 text-xs">
+                    <h4 className="font-black text-[#0F2137] flex items-center gap-1.5">
+                      <Truck className="w-4 h-4 text-emerald-600" />
+                      منطقة ومكان التوصيل في تعز
+                    </h4>
+
+                    <div className="space-y-2">
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="delivery"
+                          checked={deliveryZone === "free"}
+                          onChange={() => setDeliveryZone("free")}
+                          className="accent-[#0F2137]"
+                        />
+                        <span>توصيل مجاني (قريب من أسفل سوق ديلوكس)</span>
+                      </label>
+
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="delivery"
+                          checked={deliveryZone === "half"}
+                          onChange={() => setDeliveryZone("half")}
+                          className="accent-[#0F2137]"
+                        />
+                        <span>توصيل مدعوم (1,500 YER لأحياء تعز)</span>
+                      </label>
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-gray-700 mb-1">حدد الحي / الشارع بتعز:</label>
+                      <select
+                        value={selectedNeighborhood}
+                        onChange={(e) => setSelectedNeighborhood(e.target.value)}
+                        className="w-full p-2 rounded-xl border border-gray-300 bg-white font-bold"
+                      >
+                        <option value="شارع جمال">شارع جمال</option>
+                        <option value="بير باشا">بير باشا</option>
+                        <option value="الحصب">الحصب</option>
+                        <option value="المسبح">حي المسبح</option>
+                        <option value="حوض الأشراف">حوض الأشراف</option>
+                        <option value="شارع المغتربين">شارع المغتربين</option>
+                        <option value="حي الثورة">حي الثورة</option>
+                        <option value="جولة العواضي">جولة العواضي</option>
+                        <option value="باب موسى">باب موسى</option>
+                        <option value="التحرير الأسفل">التحرير الأسفل</option>
+                      </select>
+                    </div>
+
+                    <div className="pt-2 border-t border-emerald-200">
+                      <h4 className="font-black text-[#0F2137] mb-2">طريقة السداد والدفع:</h4>
+                      <div className="space-y-1.5">
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="radio"
+                            name="payment"
+                            value="haseb"
+                            checked={paymentMethod === "haseb"}
+                            onChange={() => setPaymentMethod("haseb")}
+                            className="accent-[#0F2137]"
+                          />
+                          <span>خدمة حاسب / بنك الكريمي 💳</span>
+                        </label>
+
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="radio"
+                            name="payment"
+                            value="transfer"
+                            checked={paymentMethod === "transfer"}
+                            onChange={() => setPaymentMethod("transfer")}
+                            className="accent-[#0F2137]"
+                          />
+                          <span>تحويل مباشر إلى الحساب البنكي 🏦</span>
+                        </label>
+
+                        {/* خيار طلب بالأجل يظهر للعملاء المعتمدين فقط */}
+                        {user && user.role === "credit" && (
+                          <label className="flex items-center gap-2 cursor-pointer text-purple-900 font-bold">
+                            <input
+                              type="radio"
+                              name="payment"
+                              value="credit"
+                              checked={paymentMethod === "credit"}
+                              onChange={() => setPaymentMethod("credit")}
+                              className="accent-purple-700"
+                            />
+                            <span>طلب بالأجل (خاص بالعملاء المعتمدين) 📝</span>
+                          </label>
+                        )}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-gray-700 mb-1">ملاحظات إضافية:</label>
+                      <input
+                        type="text"
+                        value={clientNotes}
+                        onChange={(e) => setClientNotes(e.target.value)}
+                        placeholder="أي تفاصيل خاصة بالتفريغ أو الشحن..."
+                        className="w-full p-2 rounded-xl border border-gray-300 bg-white"
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* أسفل السلة - الإجمالي وأزرار الاعتماد */}
+            {cart.length > 0 && (
+              <div className="p-4 bg-gray-50 border-t space-y-3">
+                <div className="space-y-1 text-xs">
+                  <div className="flex justify-between font-bold text-[#0F2137]">
+                    <span>الإجمالي بالريال اليمني:</span>
+                    <span className="text-base text-emerald-700">{totalYER.toLocaleString()} YER</span>
+                  </div>
+                  <div className="flex justify-between font-bold text-gray-600">
+                    <span>الإجمالي بالريال السعودي:</span>
+                    <span className="text-sm text-blue-700">{totalSAR.toLocaleString()} SAR</span>
+                  </div>
+                </div>
+
+                <button
+                  onClick={handleCheckout}
+                  className="w-full py-3 bg-[#0F2137] text-[#34D399] font-black rounded-2xl hover:bg-[#1A365D] transition-all shadow-xl flex items-center justify-center gap-2 text-sm"
+                >
+                  <CheckCircle className="w-5 h-5" />
+                  تأكيد الطلب وتوليد بطاقة المندوب
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL / بطاقة نجاح الطلب ومندوب التوصيل ================= */}
+      {completedOrder && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl border border-emerald-200 animate-in zoom-in-95 duration-200">
+            {/* رأس البطاقة */}
+            <div className="bg-[#0F2137] text-white p-6 text-center space-y-2 relative">
+              <div className="w-16 h-16 bg-[#34D399] text-[#0F2137] rounded-full flex items-center justify-center mx-auto shadow-lg animate-bounce">
+                <CheckCircle className="w-10 h-10" />
+              </div>
+              <h3 className="text-xl font-black">تم تسجيل طلبكم بنجاح!</h3>
+              <p className="text-xs text-[#34D399] font-semibold">
+                رقم الفاتورة: {completedOrder.orderId}
+              </p>
+            </div>
+
+            {/* تفاصيل البطاقة والمندوب */}
+            <div className="p-6 space-y-4 text-xs">
+              {/* بطاقة مندوب التوصيل الفورية */}
+              <div className="bg-gradient-to-r from-emerald-50 to-teal-50 p-4 rounded-2xl border border-emerald-200 space-y-2">
+                <div className="flex items-center justify-between border-b border-emerald-200 pb-2">
+                  <span className="font-extrabold text-[#0F2137] flex items-center gap-1.5">
+                    <Truck className="w-4 h-4 text-emerald-600" />
+                    مندوب التوصيل المخصص لك:
+                  </span>
+                  <span className="bg-emerald-200 text-emerald-900 px-2 py-0.5 rounded-full font-bold text-[10px]">
+                    جاهز للتوصيل
+                  </span>
+                </div>
+                <div className="flex items-center justify-between pt-1">
+                  <div>
+                    <h4 className="font-black text-sm text-[#0F2137]">{completedOrder.courier.name}</h4>
+                    <p className="text-gray-500 text-[11px]">{completedOrder.courier.zone}</p>
+                  </div>
+                  <a
+                    href={`tel:${completedOrder.courier.phone}`}
+                    className="flex items-center gap-1 bg-[#0F2137] text-[#34D399] px-3 py-1.5 rounded-xl font-bold shadow-md hover:brightness-110"
+                  >
+                    <PhoneCall className="w-3.5 h-3.5" />
+                    {completedOrder.courier.phone}
+                  </a>
+                </div>
+              </div>
+
+              {/* ملخص المبالغ والمنتجات */}
+              <div className="bg-gray-50 p-4 rounded-2xl border border-gray-200 space-y-2">
+                <div className="flex justify-between font-bold text-gray-700">
+                  <span>عدد الأصناف المشتراة:</span>
+                  <span>{completedOrder.items.length} أصناف</span>
+                </div>
+                <div className="flex justify-between font-bold text-[#0F2137]">
+                  <span>المبلغ الإجمالي (ريال يمني):</span>
+                  <span className="text-emerald-700 font-black">{completedOrder.totalYER.toLocaleString()} YER</span>
+                </div>
+                <div className="flex justify-between font-bold text-gray-600">
+                  <span>المبلغ الإجمالي (ريال سعودي):</span>
+                  <span className="text-blue-700 font-black">{completedOrder.totalSAR.toLocaleString()} SAR</span>
+                </div>
+              </div>
+
+              <div className="text-center text-gray-500 text-[11px]">
+                انقر على الزر أدناه لإرسال كشف الطلب التفصيلي مباشرة لإدارة المبيعات لمراجعة الدفع والتحقق.
+              </div>
+
+              {/* أزرار الإجراءات */}
+              <div className="space-y-2">
+                <button
+                  onClick={sendWhatsAppOrder}
+                  className="w-full py-3 bg-[#34D399] text-[#0F2137] font-black rounded-2xl hover:brightness-105 shadow-lg flex items-center justify-center gap-2 text-sm"
+                >
+                  <MessageSquare className="w-5 h-5" />
+                  إرسال الطلب لقسم المبيعات عبر الواتساب (+967736520627)
+                </button>
+
+                <button
+                  onClick={() => setCompletedOrder(null)}
+                  className="w-full py-2 bg-gray-100 text-gray-600 font-bold text-xs rounded-xl hover:bg-gray-200"
+                >
+                  إغلاق وتصفح المتجر
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL / نافذة تسجيل الدخول ================= */}
+      {loginModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-gray-200 relative animate-in fade-in duration-200">
+            <button
+              onClick={() => setLoginModalOpen(false)}
+              className="absolute top-4 left-4 text-gray-400 hover:text-gray-600"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="text-center space-y-2 mb-6">
+              <div className="w-12 h-12 bg-[#0F2137] text-[#34D399] rounded-2xl flex items-center justify-center mx-auto shadow-md">
+                <LogIn className="w-6 h-6" />
+              </div>
+              <h3 className="font-extrabold text-lg text-[#0F2137]">تسجيل الدخول / لوحة الأدمن</h3>
+              <p className="text-xs text-gray-500">
+                أدخل بياناتك للدخول كـ أدمن أو عميل معتمد للطلب بالأجل
+              </p>
+            </div>
+
+            {loginError && (
+              <div className="bg-red-50 text-red-700 text-xs p-3 rounded-xl border border-red-200 mb-4 font-bold">
+                {loginError}
+              </div>
+            )}
+
+            <form onSubmit={handleLogin} className="space-y-4 text-xs">
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">البريد الإلكتروني / اسم المستخدم</label>
+                <input
+                  type="text"
+                  required
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  placeholder="admin أو بريد العميل المعتمد"
+                  className="w-full p-3 rounded-xl border border-gray-300 focus:border-[#34D399] outline-none font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">كلمة المرور</label>
+                <input
+                  type="password"
+                  required
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full p-3 rounded-xl border border-gray-300 focus:border-[#34D399] outline-none font-semibold"
+                />
+              </div>
+
+              <div className="bg-emerald-50 p-3 rounded-xl border border-emerald-100 text-[11px] text-emerald-900 space-y-1">
+                <p className="font-bold">🔑 للتجربة السريعة:</p>
+                <p>• للأدمن: البريد <code>admin</code> / كلمة المرور <code>admin</code></p>
+                <p>• للعميل بالأجل: البريد <code>wholesale@taiz.com</code> / كلمة المرور <code>123456</code></p>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3 bg-[#0F2137] text-[#34D399] font-black rounded-xl hover:bg-[#1A365D] transition-all shadow-lg text-sm"
+              >
+                تسجيل الدخول الآن
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ================= FOOTER / تذييل الموقع والمعلومات ================= */}
+      <footer className="bg-[#0F2137] text-white mt-16 border-t border-[#34D399]/20 pt-12 pb-6">
+        <div className="max-w-7xl mx-auto px-4 grid grid-cols-1 md:grid-cols-3 gap-8 mb-8 text-xs">
+          <div className="space-y-3">
+            <h3 className="text-lg font-black text-[#34D399]">محلات علي صادق للتجارة العامة</h3>
+            <p className="text-gray-300 leading-relaxed">
+              الموزع المعتمد لكافة أصناف المواد الغذائية والسلع التموينية بالجملة والتجزئة في محافظة تعز.
+            </p>
+            <div className="flex items-center gap-2 text-[#34D399] font-bold">
+              <MapPin className="w-4 h-4" />
+              الفرع الرئيسي: تعز - أسفل سوق ديلوكس
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <h4 className="font-extrabold text-sm text-white">مناطق ونطاق التوصيل بتعز</h4>
+            <ul className="text-gray-300 space-y-1.5 list-disc list-inside">
+              <li>بير باشا، الحصب، وشارع جمال</li>
+              <li>حي المسبح وحوض الأشراف</li>
+              <li>شارع المغتربين وحي الثورة</li>
+              <li>جولة العواضي، باب موسى، والتحرير الأسفل</li>
+            </ul>
+          </div>
+
+          <div className="space-y-3">
+            <h4 className="font-extrabold text-sm text-white">التواصل والخدمة المباشرة</h4>
+            <p className="text-gray-300">مسؤول المبيعات والمحاسبة: <strong>علي صادق</strong></p>
+            <p className="text-[#34D399] font-black text-sm dir-ltr">+967 736 520 627</p>
+            <div className="pt-2">
+              <span className="bg-[#34D399]/20 text-[#34D399] px-3 py-1 rounded-full text-[11px] font-bold">
+                خدمة سداد حاسب / بنك الكريمي متوفرة 💳
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="max-w-7xl mx-auto px-4 border-t border-gray-800 pt-6 text-center text-xs text-gray-400">
+          جميع الحقوق محفوظة © {new Date().getFullYear()} - محلات علي صادق للتجارة العامة - تعز
+        </div>
+      </footer>
+    </div>
+  );
+}
