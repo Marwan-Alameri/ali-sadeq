@@ -8,6 +8,13 @@
       "when": 1793808811952,
       "tag": "0000_create_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1793809504460,
+      "tag": "0001_auth_profiles_roles",
+      "breakpoints": true
     }
   ]
 }
