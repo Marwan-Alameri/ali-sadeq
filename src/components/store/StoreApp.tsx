@@ -38,6 +38,7 @@ import {
   Award
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { lovable } from "@/integrations/lovable/index";
 
 // --- البيانات الأولية الافتراضية للعلامة التجارية والمخزون ---
 
@@ -281,57 +282,76 @@ export default function App() {
   const totalYER = cartSubtotalYER + (cart.length > 0 ? deliveryFeeYER : 0);
   const totalSAR = cartSubtotalSAR + (cart.length > 0 ? deliveryFeeSAR : 0);
 
-  // --- دالة تسجيل الدخول ---
-  const handleLogin = (e) => {
+  // --- تسجيل الدخول الحقيقي (Lovable Cloud) ---
+  const [authMode, setAuthMode] = useState("signin"); // signin | signup
+  const [signupName, setSignupName] = useState("");
+  const [authInfo, setAuthInfo] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+
+  const loadUser = async (authUser) => {
+    if (!authUser) { setUser(null); return; }
+    const [{ data: roles }, { data: profile }] = await Promise.all([
+      supabase.from("user_roles").select("role").eq("user_id", authUser.id),
+      supabase.from("profiles").select("full_name, shop_name").eq("id", authUser.id).maybeSingle(),
+    ]);
+    const list = (roles || []).map((r) => r.role);
+    const role = list.includes("admin") ? "admin" : list.includes("credit") ? "credit" : "guest";
+    setUser({
+      id: authUser.id,
+      email: authUser.email,
+      role,
+      name: profile?.shop_name || profile?.full_name || authUser.email?.split("@")[0] || "عميل المتجر",
+      isApprovedCredit: role === "credit",
+    });
+  };
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => loadUser(data.user));
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED") {
+        loadUser(session?.user ?? null);
+      }
+    });
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  const handleLogin = async (e) => {
     e.preventDefault();
     setLoginError("");
-
-    // 1. الدخول كأدمن
-    if (loginEmail === "admin" || loginEmail === "admin@alisadiq.com") {
-      if (loginPassword === "admin" || loginPassword === "123456") {
-        setUser({
-          email: "admin@alisadiq.com",
-          role: "admin",
-          name: "مدير النظام (علي صادق)"
+    setAuthInfo("");
+    setAuthBusy(true);
+    try {
+      if (authMode === "signup") {
+        if (loginPassword.length < 8) { setLoginError("كلمة المرور يجب أن تكون 8 أحرف على الأقل."); return; }
+        const { data, error } = await supabase.auth.signUp({
+          email: loginEmail.trim(),
+          password: loginPassword,
+          options: { emailRedirectTo: window.location.origin, data: { full_name: signupName.trim() } },
         });
+        if (error) { setLoginError(error.message.includes("registered") ? "هذا البريد مسجل مسبقاً، سجّل الدخول." : "تعذر إنشاء الحساب: " + error.message); return; }
+        if (!data.session) { setAuthInfo("تم إنشاء الحساب ✅ افتح بريدك واضغط رابط التأكيد ثم سجّل الدخول."); return; }
         setLoginModalOpen(false);
-        setActiveTab("admin");
-        return;
       } else {
-        setLoginError("كلمة المرور غير صحيحة للأدمن!");
-        return;
-      }
-    }
-
-    // 2. الدخول كعميل معتمد بالأجل
-    const creditUser = approvedUsers.find((u) => u.email.toLowerCase() === loginEmail.toLowerCase());
-    if (creditUser) {
-      if (loginPassword === "123456") {
-        setUser({
-          email: creditUser.email,
-          role: creditUser.approved ? "credit" : "guest",
-          name: creditUser.name,
-          isApprovedCredit: creditUser.approved
-        });
+        const { error } = await supabase.auth.signInWithPassword({ email: loginEmail.trim(), password: loginPassword });
+        if (error) { setLoginError(error.message.includes("confirm") ? "يرجى تأكيد بريدك أولاً من الرابط المرسل إليك." : "البريد أو كلمة المرور غير صحيحة."); return; }
         setLoginModalOpen(false);
-        return;
-      } else {
-        setLoginError("كلمة المرور غير صحيحة للعميل المعتمد!");
-        return;
+        setLoginPassword("");
       }
+    } finally {
+      setAuthBusy(false);
     }
+  };
 
-    // 3. الدخول كعميل عادي جديد
-    setUser({
-      email: loginEmail,
-      role: "guest",
-      name: loginEmail.split("@")[0] || "عميل المتجر",
-      isApprovedCredit: false
-    });
+  const handleGoogle = async () => {
+    setLoginError("");
+    const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin });
+    if (result.error) { setLoginError("تعذر الدخول بحساب Google، حاول مرة أخرى."); return; }
+    if (result.redirected) return;
     setLoginModalOpen(false);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
     setUser(null);
     setActiveTab("store");
   };
@@ -1622,9 +1642,9 @@ export default function App() {
               <div className="w-12 h-12 bg-[#0F2137] text-[#34D399] rounded-2xl flex items-center justify-center mx-auto shadow-md">
                 <LogIn className="w-6 h-6" />
               </div>
-              <h3 className="font-extrabold text-lg text-[#0F2137]">تسجيل الدخول / لوحة الأدمن</h3>
+              <h3 className="font-extrabold text-lg text-[#0F2137]">{authMode === "signin" ? "تسجيل الدخول" : "إنشاء حساب جديد"}</h3>
               <p className="text-xs text-gray-500">
-                أدخل بياناتك للدخول كـ أدمن أو عميل معتمد للطلب بالأجل
+                {authMode === "signin" ? "ادخل إلى حسابك لمتابعة طلباتك والطلب بالأجل" : "أنشئ حسابك للطلب ومتابعة فواتيرك"}
               </p>
             </div>
 
@@ -1633,16 +1653,45 @@ export default function App() {
                 {loginError}
               </div>
             )}
+            {authInfo && (
+              <div className="bg-emerald-50 text-emerald-800 text-xs p-3 rounded-xl border border-emerald-200 mb-4 font-bold">
+                {authInfo}
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={handleGoogle}
+              className="w-full flex items-center justify-center gap-[10px] py-3 px-3 rounded-xl border border-[#747775] bg-white text-[#1F1F1F] text-sm font-medium mb-4"
+            >
+              <svg aria-hidden="true" width="18" height="18" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.090 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.490-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>
+              المتابعة بحساب Google
+            </button>
+            <div className="flex items-center gap-2 text-[11px] text-gray-400 mb-4"><span className="flex-1 h-px bg-gray-200" />أو بالبريد الإلكتروني<span className="flex-1 h-px bg-gray-200" /></div>
 
             <form onSubmit={handleLogin} className="space-y-4 text-xs">
+              {authMode === "signup" && (
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">الاسم أو اسم المحل</label>
+                  <input
+                    type="text"
+                    required
+                    value={signupName}
+                    onChange={(e) => setSignupName(e.target.value)}
+                    placeholder="مثال: بقالة الخير - شارع جمال"
+                    className="w-full p-3 rounded-xl border border-gray-300 focus:border-[#34D399] outline-none font-semibold"
+                  />
+                </div>
+              )}
               <div>
-                <label className="block font-bold text-gray-700 mb-1">البريد الإلكتروني / اسم المستخدم</label>
+                <label className="block font-bold text-gray-700 mb-1">البريد الإلكتروني</label>
                 <input
-                  type="text"
+                  type="email"
                   required
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
-                  placeholder="admin أو بريد العميل المعتمد"
+                  placeholder="name@example.com"
+                  dir="ltr"
                   className="w-full p-3 rounded-xl border border-gray-300 focus:border-[#34D399] outline-none font-semibold"
                 />
               </div>
@@ -1652,6 +1701,7 @@ export default function App() {
                 <input
                   type="password"
                   required
+                  minLength={8}
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
                   placeholder="••••••••"
@@ -1659,18 +1709,19 @@ export default function App() {
                 />
               </div>
 
-              <div className="bg-emerald-50 p-3 rounded-xl border border-emerald-100 text-[11px] text-emerald-900 space-y-1">
-                <p className="font-bold">🔑 للتجربة السريعة:</p>
-                <p>• للأدمن: البريد <code>admin</code> / كلمة المرور <code>admin</code></p>
-                <p>• للعميل بالأجل: البريد <code>wholesale@taiz.com</code> / كلمة المرور <code>123456</code></p>
-              </div>
-
               <button
                 type="submit"
-                className="w-full py-3 bg-[#0F2137] text-[#34D399] font-black rounded-xl hover:bg-[#1A365D] transition-all shadow-lg text-sm"
+                disabled={authBusy}
+                className="w-full py-3 bg-[#0F2137] text-[#34D399] font-black rounded-xl hover:bg-[#1A365D] transition-all shadow-lg text-sm disabled:opacity-60"
               >
-                تسجيل الدخول الآن
+                {authBusy ? "جاري التنفيذ..." : authMode === "signin" ? "تسجيل الدخول الآن" : "إنشاء الحساب"}
               </button>
+              <p className="text-center text-gray-600">
+                {authMode === "signin" ? "ليس لديك حساب؟ " : "لديك حساب؟ "}
+                <button type="button" className="font-black text-[#0F2137] underline" onClick={() => { setAuthMode(authMode === "signin" ? "signup" : "signin"); setLoginError(""); setAuthInfo(""); }}>
+                  {authMode === "signin" ? "أنشئ حساباً" : "سجّل الدخول"}
+                </button>
+              </p>
             </form>
           </div>
         </div>
