@@ -328,7 +328,7 @@ export default function App() {
           password: loginPassword,
           options: { emailRedirectTo: window.location.origin, data: { full_name: signupName.trim() } },
         });
-        if (error) { setLoginError(error.message.includes("registered") ? "هذا البريد مسجل مسبقاً، سجّل الدخول." : "تعذر إنشاء الحساب: " + error.message); return; }
+        if (error) { setLoginError(error.message.includes("registered") ? "هذا البريد مسجل مسبقاً، سجّل الدخول." : (error.message.includes("not allowed") ? "هذا البريد غير صالح، استخدم بريداً حقيقياً." : "تعذر إنشاء الحساب، حاول مرة أخرى.")); return; }
         if (!data.session) { setAuthInfo("تم إنشاء الحساب ✅ افتح بريدك واضغط رابط التأكيد ثم سجّل الدخول."); return; }
         setLoginModalOpen(false);
       } else {
