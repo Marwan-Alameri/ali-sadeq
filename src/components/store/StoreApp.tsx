@@ -429,82 +429,33 @@ export default function App() {
     return [...products].filter((p) => p.salesCount < 20 || p.stockCartons < 10);
   }, [products]);
 
-  // --- إتمام الطلب وتوليد بطاقة المندوب ---
-  const handleCheckout = () => {
-    if (cart.length === 0) return;
-
-    // اختيار مندوب عشوائي أو بحسب الحي
+  // --- إتمام الطلب: يُحفظ في قاعدة البيانات وتُحسب الأسعار من الخادم ---
+  const handleCheckout = async () => {
+    if (cart.length === 0 || placing) return;
+    setCheckoutError("");
+    if (!user) { setLoginModalOpen(true); setCheckoutError("سجّل الدخول أولاً لإتمام الطلب."); return; }
+    if (customerPhone.replace(/\D/g, "").length < 7) { setCheckoutError("أدخل رقم جوالك للتواصل والتوصيل."); return; }
+    const method = user.role === "credit" && paymentMethod === "credit" ? "credit" : "haseb";
     const courier = COURIERS[Math.floor(Math.random() * COURIERS.length)];
-
-    const orderData = {
-      orderId: "AS-" + Math.floor(100000 + Math.random() * 900000),
-      date: new Date().toLocaleString("ar-YE"),
-      items: [...cart],
-      totalYER,
-      totalSAR,
-      paymentMethod,
-      deliveryZone,
-      selectedNeighborhood,
-      courier,
-      clientName: user ? user.name : "عميل عادي (زائر)",
-      clientNotes
-    };
-
-    // خصم المخزون
-    setProducts((prev) =>
-      prev.map((prod) => {
-        const itemInCart = cart.find((c) => c.id === prod.id);
-        if (itemInCart) {
-          const deductedCartons = itemInCart.isHalf ? Math.ceil(itemInCart.quantity / 2) : itemInCart.quantity;
-          const newStock = Math.max(0, prod.stockCartons - deductedCartons);
-          return { ...prod, stockCartons: newStock, salesCount: prod.salesCount + itemInCart.quantity };
-        }
-        return prod;
-      })
-    );
-
-    setCompletedOrder(orderData);
-    setCart([]);
-    setIsCartOpen(false);
-  };
-
-  // --- إرسال الطلب عبر الواتساب للمبيعات (+967736520627) ---
-  const sendWhatsAppOrder = () => {
-    if (!completedOrder) return;
-
-    const methodTitle =
-      completedOrder.paymentMethod === "haseb"
-        ? "سداد عبر خدمة حاسب / بنك الكريمي 💳"
-        : completedOrder.paymentMethod === "credit"
-        ? "طلب بالأجل (عميل معتمد) 📝"
-        : "تحويل مباشر إلى الحساب البنكي 🏦";
-
-    let text = `🛒 *طلب جديد - محلات علي صادق للتجارة العامة*\n`;
-    text += `----------------------------------------\n`;
-    text += `📑 *رقم الفاتورة:* ${completedOrder.orderId}\n`;
-    text += `👤 *اسم العميل:* ${completedOrder.clientName}\n`;
-    text += `📍 *موقع التوصيل:* تعز - ${completedOrder.selectedNeighborhood}\n`;
-    text += `💳 *طريقة الدفع:* ${methodTitle}\n\n`;
-
-    text += `📦 *تفاصيل المنتجات:* \n`;
-    completedOrder.items.forEach((item, idx) => {
-      text += `${idx + 1}. ${item.name} (${item.unitTitle}) × ${item.quantity} = ${
-        currency === "YER"
-          ? (item.priceYER * item.quantity).toLocaleString() + " YER"
-          : (item.priceSAR * item.quantity).toLocaleString() + " SAR"
-      }\n`;
+    setPlacing(true);
+    const { data, error } = await supabase.rpc("place_order", {
+      p_items: cart.map((c) => ({ product_id: c.id, is_half: c.isHalf, quantity: c.quantity })),
+      p_zone: deliveryZone,
+      p_neighborhood: deliveryZone === "free" ? "قرب سوق ديلوكس" : selectedNeighborhood,
+      p_phone: customerPhone,
+      p_notes: clientNotes,
+      p_method: method,
+      p_courier_name: courier.name,
+      p_courier_phone: courier.phone,
     });
-
-    text += `\n----------------------------------------\n`;
-    text += `💰 *الإجمالي النهائي (ريال يمني):* ${completedOrder.totalYER.toLocaleString()} YER\n`;
-    text += `🇸🇦 *الإجمالي النهائي (ريال سعودي):* ${completedOrder.totalSAR.toLocaleString()} SAR\n`;
-    text += `🚚 *مندوب التوصيل المخصص:* ${completedOrder.courier.name} (${completedOrder.courier.phone})\n`;
-    if (completedOrder.clientNotes) text += `📝 *ملاحظات العميل:* ${completedOrder.clientNotes}\n`;
-    text += `----------------------------------------\n`;
-    text += `يرجى تأكيد واستلام الطلب فوراً من قسم المبيعات.`;
-
-    const encoded = encodeURIComponent(text);
-    window.open(`https://wa.me/967736520627?text=${encoded}`, "_blank");
+    if (error) { setPlacing(false); setCheckoutError(error.message || "تعذر إرسال الطلب، حاول مرة أخرى."); return; }
+    const order = await fetchOrder(data.id);
+    setPlacing(false);
+    setCompletedOrder({ ...order, courier: { ...courier, name: order.courier_name, phone: order.courier_phone } });
+    setCart([]);
+    setClientNotes("");
+    setIsCartOpen(false);
+    setReloadKey((k) => k + 1);
   };
 
   // --- لوحة التحكم: إضافة وتعديل منتج ---
