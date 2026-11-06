@@ -39,6 +39,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
+import { OrdersPanel, HasebPayBox, fetchOrder, openWhatsApp, printInvoice, fmt } from "./orders";
 
 // --- البيانات الأولية الافتراضية للعلامة التجارية والمخزون ---
 
@@ -210,6 +211,10 @@ const APPROVED_CREDIT_USERS = [
 export default function App() {
   // --- حالات التطبيق الأساسية ---
   const [products, setProducts] = useState(INITIAL_PRODUCTS);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [placing, setPlacing] = useState(false);
+  const [checkoutError, setCheckoutError] = useState("");
   // تحميل المنتجات من قاعدة البيانات
   useEffect(() => {
     supabase.from("products").select("*").order("id").then(({ data, error }) => {
@@ -228,7 +233,7 @@ export default function App() {
         isPopular: r.is_popular,
       })));
     });
-  }, []);
+  }, [reloadKey]);
   const [cart, setCart] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
