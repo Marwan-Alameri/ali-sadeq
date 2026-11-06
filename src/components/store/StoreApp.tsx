@@ -39,6 +39,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
+import { OrdersPanel, HasebPayBox, fetchOrder, openWhatsApp, printInvoice, fmt } from "./orders";
 
 // --- البيانات الأولية الافتراضية للعلامة التجارية والمخزون ---
 
@@ -210,6 +211,10 @@ const APPROVED_CREDIT_USERS = [
 export default function App() {
   // --- حالات التطبيق الأساسية ---
   const [products, setProducts] = useState(INITIAL_PRODUCTS);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [placing, setPlacing] = useState(false);
+  const [checkoutError, setCheckoutError] = useState("");
   // تحميل المنتجات من قاعدة البيانات
   useEffect(() => {
     supabase.from("products").select("*").order("id").then(({ data, error }) => {
@@ -228,7 +233,7 @@ export default function App() {
         isPopular: r.is_popular,
       })));
     });
-  }, []);
+  }, [reloadKey]);
   const [cart, setCart] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -424,82 +429,33 @@ export default function App() {
     return [...products].filter((p) => p.salesCount < 20 || p.stockCartons < 10);
   }, [products]);
 
-  // --- إتمام الطلب وتوليد بطاقة المندوب ---
-  const handleCheckout = () => {
-    if (cart.length === 0) return;
-
-    // اختيار مندوب عشوائي أو بحسب الحي
+  // --- إتمام الطلب: يُحفظ في قاعدة البيانات وتُحسب الأسعار من الخادم ---
+  const handleCheckout = async () => {
+    if (cart.length === 0 || placing) return;
+    setCheckoutError("");
+    if (!user) { setLoginModalOpen(true); setCheckoutError("سجّل الدخول أولاً لإتمام الطلب."); return; }
+    if (customerPhone.replace(/\D/g, "").length < 7) { setCheckoutError("أدخل رقم جوالك للتواصل والتوصيل."); return; }
+    const method = user.role === "credit" && paymentMethod === "credit" ? "credit" : "haseb";
     const courier = COURIERS[Math.floor(Math.random() * COURIERS.length)];
-
-    const orderData = {
-      orderId: "AS-" + Math.floor(100000 + Math.random() * 900000),
-      date: new Date().toLocaleString("ar-YE"),
-      items: [...cart],
-      totalYER,
-      totalSAR,
-      paymentMethod,
-      deliveryZone,
-      selectedNeighborhood,
-      courier,
-      clientName: user ? user.name : "عميل عادي (زائر)",
-      clientNotes
-    };
-
-    // خصم المخزون
-    setProducts((prev) =>
-      prev.map((prod) => {
-        const itemInCart = cart.find((c) => c.id === prod.id);
-        if (itemInCart) {
-          const deductedCartons = itemInCart.isHalf ? Math.ceil(itemInCart.quantity / 2) : itemInCart.quantity;
-          const newStock = Math.max(0, prod.stockCartons - deductedCartons);
-          return { ...prod, stockCartons: newStock, salesCount: prod.salesCount + itemInCart.quantity };
-        }
-        return prod;
-      })
-    );
-
-    setCompletedOrder(orderData);
-    setCart([]);
-    setIsCartOpen(false);
-  };
-
-  // --- إرسال الطلب عبر الواتساب للمبيعات (+967736520627) ---
-  const sendWhatsAppOrder = () => {
-    if (!completedOrder) return;
-
-    const methodTitle =
-      completedOrder.paymentMethod === "haseb"
-        ? "سداد عبر خدمة حاسب / بنك الكريمي 💳"
-        : completedOrder.paymentMethod === "credit"
-        ? "طلب بالأجل (عميل معتمد) 📝"
-        : "تحويل مباشر إلى الحساب البنكي 🏦";
-
-    let text = `🛒 *طلب جديد - محلات علي صادق للتجارة العامة*\n`;
-    text += `----------------------------------------\n`;
-    text += `📑 *رقم الفاتورة:* ${completedOrder.orderId}\n`;
-    text += `👤 *اسم العميل:* ${completedOrder.clientName}\n`;
-    text += `📍 *موقع التوصيل:* تعز - ${completedOrder.selectedNeighborhood}\n`;
-    text += `💳 *طريقة الدفع:* ${methodTitle}\n\n`;
-
-    text += `📦 *تفاصيل المنتجات:* \n`;
-    completedOrder.items.forEach((item, idx) => {
-      text += `${idx + 1}. ${item.name} (${item.unitTitle}) × ${item.quantity} = ${
-        currency === "YER"
-          ? (item.priceYER * item.quantity).toLocaleString() + " YER"
-          : (item.priceSAR * item.quantity).toLocaleString() + " SAR"
-      }\n`;
+    setPlacing(true);
+    const { data, error } = await supabase.rpc("place_order", {
+      p_items: cart.map((c) => ({ product_id: c.id, is_half: c.isHalf, quantity: c.quantity })),
+      p_zone: deliveryZone,
+      p_neighborhood: deliveryZone === "free" ? "قرب سوق ديلوكس" : selectedNeighborhood,
+      p_phone: customerPhone,
+      p_notes: clientNotes,
+      p_method: method,
+      p_courier_name: courier.name,
+      p_courier_phone: courier.phone,
     });
-
-    text += `\n----------------------------------------\n`;
-    text += `💰 *الإجمالي النهائي (ريال يمني):* ${completedOrder.totalYER.toLocaleString()} YER\n`;
-    text += `🇸🇦 *الإجمالي النهائي (ريال سعودي):* ${completedOrder.totalSAR.toLocaleString()} SAR\n`;
-    text += `🚚 *مندوب التوصيل المخصص:* ${completedOrder.courier.name} (${completedOrder.courier.phone})\n`;
-    if (completedOrder.clientNotes) text += `📝 *ملاحظات العميل:* ${completedOrder.clientNotes}\n`;
-    text += `----------------------------------------\n`;
-    text += `يرجى تأكيد واستلام الطلب فوراً من قسم المبيعات.`;
-
-    const encoded = encodeURIComponent(text);
-    window.open(`https://wa.me/967736520627?text=${encoded}`, "_blank");
+    if (error) { setPlacing(false); setCheckoutError(error.message || "تعذر إرسال الطلب، حاول مرة أخرى."); return; }
+    const order = await fetchOrder(data.id);
+    setPlacing(false);
+    setCompletedOrder({ ...order, courier: { ...courier, name: order.courier_name, phone: order.courier_phone } });
+    setCart([]);
+    setClientNotes("");
+    setIsCartOpen(false);
+    setReloadKey((k) => k + 1);
   };
 
   // --- لوحة التحكم: إضافة وتعديل منتج ---
@@ -672,8 +628,22 @@ export default function App() {
 
           {/* التنقل بين المتجر ولواحة التحكم السريعة */}
           <div className="flex items-center gap-3">
+            {user && user.role !== "admin" && (
+              <button
+                onClick={() => setActiveTab(activeTab === "myorders" ? "store" : "myorders")}
+                className={`px-3 py-2 text-xs font-bold rounded-xl border border-gray-700 ${activeTab === "myorders" ? "bg-[#34D399] text-[#0F2137]" : "text-gray-200"}`}
+              >
+                {activeTab === "myorders" ? "المتجر" : "طلباتي"}
+              </button>
+            )}
             {user && user.role === "admin" && (
               <div className="flex bg-[#0A1625] p-1 rounded-xl border border-gray-700">
+                <button
+                  onClick={() => setActiveTab("orders")}
+                  className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${activeTab === "orders" ? "bg-[#34D399] text-[#0F2137]" : "text-gray-300 hover:text-white"}`}
+                >
+                  الطلبات
+                </button>
                 <button
                   onClick={() => setActiveTab("store")}
                   className={`px-3 py-1.5 text-xs font-bold rounded-lg flex items-center gap-1.5 transition-all ${
@@ -718,7 +688,11 @@ export default function App() {
 
       {/* ================= MAIN CONTENT AREA ================= */}
       <main className="max-w-7xl mx-auto px-4 py-6">
-        {activeTab === "store" ? (
+        {activeTab === "orders" && user?.role === "admin" ? (
+          <OrdersPanel admin userId={user.id} />
+        ) : activeTab === "myorders" && user ? (
+          <OrdersPanel userId={user.id} />
+        ) : activeTab === "store" || activeTab === "orders" || activeTab === "myorders" ? (
           <>
             {/* HERO HERO SECTION / بنر الترحيب والعروض */}
             <div className="relative rounded-3xl bg-gradient-to-r from-[#0F2137] via-[#1A365D] to-[#0F2137] text-white p-6 md:p-10 mb-8 shadow-2xl border border-[#34D399]/30 overflow-hidden">
@@ -1471,17 +1445,7 @@ export default function App() {
                           <span>خدمة حاسب / بنك الكريمي 💳</span>
                         </label>
 
-                        <label className="flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="radio"
-                            name="payment"
-                            value="transfer"
-                            checked={paymentMethod === "transfer"}
-                            onChange={() => setPaymentMethod("transfer")}
-                            className="accent-[#0F2137]"
-                          />
-                          <span>تحويل مباشر إلى الحساب البنكي 🏦</span>
-                        </label>
+<p className="text-[11px] text-gray-500">بعد تأكيد الطلب ستظهر لك بيانات حساب حاسب لتحويل المبلغ.</p>
 
                         {/* خيار طلب بالأجل يظهر للعملاء المعتمدين فقط */}
                         {user && user.role === "credit" && (
@@ -1498,6 +1462,17 @@ export default function App() {
                           </label>
                         )}
                       </div>
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-gray-700 mb-1">رقم جوالك (للتواصل والتوصيل):</label>
+                      <input
+                        type="tel"
+                        value={customerPhone}
+                        onChange={(e) => setCustomerPhone(e.target.value)}
+                        placeholder="7XXXXXXXX"
+                        className="w-full p-2 rounded-xl border border-gray-300 bg-white"
+                      />
                     </div>
 
                     <div>
@@ -1529,12 +1504,15 @@ export default function App() {
                   </div>
                 </div>
 
+                {checkoutError && <p className="text-xs text-red-600 font-bold">{checkoutError}</p>}
+                {!user && <p className="text-[11px] text-gray-500">لإتمام الطلب يلزم تسجيل الدخول (بحساب Google أو البريد).</p>}
                 <button
+                  disabled={placing}
                   onClick={handleCheckout}
                   className="w-full py-3 bg-[#0F2137] text-[#34D399] font-black rounded-2xl hover:bg-[#1A365D] transition-all shadow-xl flex items-center justify-center gap-2 text-sm"
                 >
                   <CheckCircle className="w-5 h-5" />
-                  تأكيد الطلب وتوليد بطاقة المندوب
+                  {placing ? "جاري إرسال الطلب..." : (user ? "تأكيد الطلب" : "سجّل الدخول لإتمام الطلب")}
                 </button>
               </div>
             )}
@@ -1551,9 +1529,9 @@ export default function App() {
               <div className="w-16 h-16 bg-[#34D399] text-[#0F2137] rounded-full flex items-center justify-center mx-auto shadow-lg animate-bounce">
                 <CheckCircle className="w-10 h-10" />
               </div>
-              <h3 className="text-xl font-black">تم تسجيل طلبكم بنجاح!</h3>
+              <h3 className="text-xl font-black">{completedOrder.status === "awaiting_payment" ? "تم حفظ طلبك — بقي الدفع" : "تم تسجيل طلبكم بنجاح!"}</h3>
               <p className="text-xs text-[#34D399] font-semibold">
-                رقم الفاتورة: {completedOrder.orderId}
+                رقم الفاتورة: {completedOrder.order_number}
               </p>
             </div>
 
@@ -1589,32 +1567,41 @@ export default function App() {
               <div className="bg-gray-50 p-4 rounded-2xl border border-gray-200 space-y-2">
                 <div className="flex justify-between font-bold text-gray-700">
                   <span>عدد الأصناف المشتراة:</span>
-                  <span>{completedOrder.items.length} أصناف</span>
+                  <span>{completedOrder.order_items.length} أصناف</span>
                 </div>
                 <div className="flex justify-between font-bold text-[#0F2137]">
                   <span>المبلغ الإجمالي (ريال يمني):</span>
-                  <span className="text-emerald-700 font-black">{completedOrder.totalYER.toLocaleString()} YER</span>
+                  <span className="text-emerald-700 font-black">{fmt(completedOrder.total_yer)} YER</span>
                 </div>
                 <div className="flex justify-between font-bold text-gray-600">
                   <span>المبلغ الإجمالي (ريال سعودي):</span>
-                  <span className="text-blue-700 font-black">{completedOrder.totalSAR.toLocaleString()} SAR</span>
+                  <span className="text-blue-700 font-black">{fmt(completedOrder.total_sar)} SAR</span>
                 </div>
               </div>
 
-              <div className="text-center text-gray-500 text-[11px]">
-                انقر على الزر أدناه لإرسال كشف الطلب التفصيلي مباشرة لإدارة المبيعات لمراجعة الدفع والتحقق.
-              </div>
-
-              {/* أزرار الإجراءات */}
+              {completedOrder.status === "awaiting_payment" ? (
+                <HasebPayBox order={completedOrder} onDone={(o) => setCompletedOrder({ ...completedOrder, ...o })} />
+              ) : completedOrder.status === "payment_review" ? (
+                <div className="bg-blue-50 border border-blue-200 rounded-2xl p-3 text-center font-bold text-blue-900">
+                  تم إرسال طلبك ورقم عملية الدفع ✅ سيؤكد قسم المبيعات استلام المبلغ قريباً. تابع الحالة من "طلباتي".
+                </div>
+              ) : null}
               <div className="space-y-2">
+                {completedOrder.status === "confirmed" && (
+                  <button
+                    onClick={() => openWhatsApp(completedOrder)}
+                    className="w-full py-3 bg-[#34D399] text-[#0F2137] font-black rounded-2xl hover:brightness-105 shadow-lg flex items-center justify-center gap-2 text-sm"
+                  >
+                    <MessageSquare className="w-5 h-5" />
+                    إرسال الطلب لقسم المبيعات عبر الواتساب
+                  </button>
+                )}
                 <button
-                  onClick={sendWhatsAppOrder}
-                  className="w-full py-3 bg-[#34D399] text-[#0F2137] font-black rounded-2xl hover:brightness-105 shadow-lg flex items-center justify-center gap-2 text-sm"
+                  onClick={() => printInvoice(completedOrder)}
+                  className="w-full py-2 bg-[#0F2137] text-[#34D399] font-bold text-xs rounded-xl"
                 >
-                  <MessageSquare className="w-5 h-5" />
-                  إرسال الطلب لقسم المبيعات عبر الواتساب (+967736520627)
+                  طباعة / حفظ الفاتورة
                 </button>
-
                 <button
                   onClick={() => setCompletedOrder(null)}
                   className="w-full py-2 bg-gray-100 text-gray-600 font-bold text-xs rounded-xl hover:bg-gray-200"

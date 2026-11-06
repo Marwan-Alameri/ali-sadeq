@@ -38,6 +38,122 @@ export type Database = {
         }
         Relationships: []
       }
+      order_items: {
+        Row: {
+          id: number
+          is_half: boolean
+          name: string
+          order_id: string
+          price_sar: number
+          price_yer: number
+          product_id: number | null
+          quantity: number
+          unit_title: string
+        }
+        Insert: {
+          id?: number
+          is_half?: boolean
+          name: string
+          order_id: string
+          price_sar: number
+          price_yer: number
+          product_id?: number | null
+          quantity: number
+          unit_title: string
+        }
+        Update: {
+          id?: number
+          is_half?: boolean
+          name?: string
+          order_id?: string
+          price_sar?: number
+          price_yer?: number
+          product_id?: number | null
+          quantity?: number
+          unit_title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_items_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      orders: {
+        Row: {
+          courier_name: string | null
+          courier_phone: string | null
+          created_at: string
+          customer_name: string
+          delivery_fee_sar: number
+          delivery_fee_yer: number
+          delivery_zone: string
+          id: string
+          neighborhood: string
+          notes: string | null
+          order_number: string
+          payment_method: string
+          payment_ref: string | null
+          phone: string
+          status: string
+          subtotal_sar: number
+          subtotal_yer: number
+          total_sar: number
+          total_yer: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          courier_name?: string | null
+          courier_phone?: string | null
+          created_at?: string
+          customer_name?: string
+          delivery_fee_sar?: number
+          delivery_fee_yer?: number
+          delivery_zone?: string
+          id?: string
+          neighborhood?: string
+          notes?: string | null
+          order_number?: string
+          payment_method?: string
+          payment_ref?: string | null
+          phone?: string
+          status?: string
+          subtotal_sar?: number
+          subtotal_yer?: number
+          total_sar?: number
+          total_yer?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          courier_name?: string | null
+          courier_phone?: string | null
+          created_at?: string
+          customer_name?: string
+          delivery_fee_sar?: number
+          delivery_fee_yer?: number
+          delivery_zone?: string
+          id?: string
+          neighborhood?: string
+          notes?: string | null
+          order_number?: string
+          payment_method?: string
+          payment_ref?: string | null
+          phone?: string
+          status?: string
+          subtotal_sar?: number
+          subtotal_yer?: number
+          total_sar?: number
+          total_yer?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       products: {
         Row: {
           category_id: string
@@ -144,6 +260,27 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      place_order: {
+        Args: {
+          p_courier_name: string
+          p_courier_phone: string
+          p_items: Json
+          p_method: string
+          p_neighborhood: string
+          p_notes: string
+          p_phone: string
+          p_zone: string
+        }
+        Returns: Json
+      }
+      set_order_status: {
+        Args: { p_order_id: string; p_status: string }
+        Returns: undefined
+      }
+      submit_payment: {
+        Args: { p_order_id: string; p_ref: string }
+        Returns: undefined
       }
     }
     Enums: {
