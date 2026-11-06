@@ -15,6 +15,13 @@
       "when": 1793809504460,
       "tag": "0001_auth_profiles_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793923843870,
+      "tag": "0002_orders_invoices",
+      "breakpoints": true
     }
   ]
 }
