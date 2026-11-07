@@ -43,7 +43,7 @@ export function whatsappText(o) {
 }
 
 export function openWhatsApp(o) {
-  window.open(`https://wa.me/${STORE_WHATSAPP}?text=${encodeURIComponent(whatsappText(o))}`, "_blank");
+  window.open(`https://api.whatsapp.com/send?phone=${STORE_WHATSAPP}&text=${encodeURIComponent(whatsappText(o))}`, "_blank");
 }
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

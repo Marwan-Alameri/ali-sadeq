@@ -10,3 +10,4 @@
 <!-- LOVABLE:END -->
 
 - The storefront lives in src/components/store/StoreApp.tsx (ported from the client's original single-file app, ts-nocheck); catalog data comes from Lovable Cloud tables `categories`/`products` — why: keep the approved design while moving data server-side phase by phase.
+- Orders are created only via the `place_order` DB function (prices, stock and totals computed server-side); status changes go through `submit_payment` (customer) and `set_order_status` (admin) — why: clients cannot tamper with prices or other users' orders.
