@@ -9,4 +9,5 @@ describe('Platform finance and credit rules', () => {
   it('matches a paid receipt after order creation', () => expect(receiptMatchesPayment({paidAt:'2026-11-09T04:17:00+03:00',amount:1000,currency:'YER'}, '2026-11-09T01:10:00Z',1000,Date.parse('2026-11-09T01:20:00Z'))).toBe(true));
   it('rejects an amount mismatch', () => expect(receiptMatchesPayment({paidAt:'2026-11-09T04:17:00+03:00',amount:1000,currency:'YER'}, '2026-11-09T01:10:00Z',1001,Date.parse('2026-11-09T01:20:00Z'))).toBe(false));
   it('uses Yemen local midnight for daily reports', () => expect(periodBounds('2026-11-09','daily')).toEqual({from:'2026-11-08T21:00:00.000Z',to:'2026-11-09T21:00:00.000Z'}));
+  it('includes the first day of the monthly period', () => expect(periodBounds('2026-11-09','monthly')).toEqual({from:'2026-10-31T21:00:00.000Z',to:'2026-11-30T21:00:00.000Z'}));
 });

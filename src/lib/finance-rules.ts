@@ -9,11 +9,11 @@ export function receiptMatchesPayment(result: { paidAt: string | null; amount: n
   return Number.isFinite(paid) && paid >= Date.parse(orderTime) && paid <= now + 5 * 60_000 && result.currency === 'YER' && result.amount !== null && Math.abs(result.amount - amount) < 0.01;
 }
 export function periodBounds(date: string, mode: 'daily' | 'weekly' | 'monthly') {
-  const start = new Date(`${date}T00:00:00+03:00`);
-  if (mode === 'weekly') start.setUTCDate(start.getUTCDate() - (new Date(start.getTime() + 3 * 3600000).getUTCDay() + 6) % 7);
+  const start = new Date(`${date}T00:00:00Z`);
+  if (mode === 'weekly') start.setUTCDate(start.getUTCDate() - (start.getUTCDay() + 6) % 7);
   if (mode === 'monthly') start.setUTCDate(1);
   const end = new Date(start);
   if (mode === 'monthly') end.setUTCMonth(end.getUTCMonth() + 1);
   else end.setUTCDate(end.getUTCDate() + (mode === 'weekly' ? 7 : 1));
-  return { from: start.toISOString(), to: end.toISOString() };
+  return { from: new Date(start.getTime()-3*3600000).toISOString(), to: new Date(end.getTime()-3*3600000).toISOString() };
 }
