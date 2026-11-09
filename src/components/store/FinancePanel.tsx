@@ -39,7 +39,9 @@ export function FinancePanel() {
     rows: rows.map(o => { const f=o.order_financials, success=isSuccessful(o.status); return [o.order_number,new Date(o.created_at).toLocaleString('en-GB',{timeZone:'Asia/Aden'}),labels[o.status]||o.status,o.payment_method==='credit'?'آجل':'حاسب',Number(o.total_yer),f?`${Number(f.rate_yer)*100}%`:'غير مسجلة',success&&f?Number(f.base_yer):0,success&&f?Number(f.commission_yer):0]; }) };
   const activity: Record<string,{orders:number;sales:number;cancelled:number}> = {};
   rows.forEach(o => { const day=new Date(o.created_at).toLocaleDateString('en-CA',{timeZone:'Asia/Aden'}); activity[day] ||= {orders:0,sales:0,cancelled:0}; activity[day].orders++; if(isSuccessful(o.status)) activity[day].sales+=Number(o.total_yer); if(o.status==='cancelled') activity[day].cancelled++; });
-  report.rows.push(['إجمالي المبيعات الناجحة','','','','', '',sales-total,total]);
+  const merchantNet = tracked.reduce((sum,o)=>sum+Number(o.order_financials?.base_yer||0),0);
+  report.rows.push(['إجمالي المبيعات الناجحة','','','',sales, '',merchantNet,total]);
+  if(successful.length!==tracked.length) report.rows.push(['فواتير بلا سجل عمولة',successful.length-tracked.length,'غير مشمولة في صافي التاجر وعائد المنصة','','','','','']);
   if(mode!=='daily') {
     report.rows.push(['النشاط اليومي','اليوم','الطلبات','الملغاة','المبيعات الناجحة','','','']);
     Object.entries(activity).forEach(([day,a]) => report.rows.push(['نشاط الطلبات',day,a.orders,a.cancelled,a.sales,'','','']));
