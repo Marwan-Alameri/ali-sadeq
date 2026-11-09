@@ -307,6 +307,38 @@ export type Database = {
         }
         Relationships: []
       }
+      receipt_checks: {
+        Row: {
+          blocked: boolean
+          created_at: string
+          id: string
+          order_id: string
+          user_id: string
+        }
+        Insert: {
+          blocked?: boolean
+          created_at?: string
+          id?: string
+          order_id: string
+          user_id: string
+        }
+        Update: {
+          blocked?: boolean
+          created_at?: string
+          id?: string
+          order_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "receipt_checks_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           id: string
@@ -333,6 +365,16 @@ export type Database = {
       commission_rate: {
         Args: { p_currency: string; p_method: string; p_total: number }
         Returns: number
+      }
+      finalize_payment_receipt: {
+        Args: {
+          p_hash: string
+          p_order: string
+          p_path: string
+          p_ref: string
+          p_user: string
+        }
+        Returns: undefined
       }
       has_role: {
         Args: {
