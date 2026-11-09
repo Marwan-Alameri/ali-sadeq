@@ -57,6 +57,13 @@
       "when": 1794186963539,
       "tag": "0007_credit_accounts_and_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1794189800840,
+      "tag": "0008_prelaunch_credit_limit_review",
+      "breakpoints": true
     }
   ]
 }

@@ -213,9 +213,9 @@ const APPROVED_CREDIT_USERS = [
   { email: "newclient@taiz.com", name: "سوبرماركت البركة - المسبح", limitYER: 1000000, approved: false }
 ];
 
-export default function App() {
+export default function App({ initialProducts = [] }: { initialProducts?: Array<{ id: number; name: string; category: string; unitType: string; priceYER: number; priceSAR: number; stockCartons: number; expiryDate: string; imageSource: string; imageUrl: string; salesCount: number; isPopular: boolean }> }) {
   // --- حالات التطبيق الأساسية ---
-  const [products, setProducts] = useState(INITIAL_PRODUCTS);
+  const [products, setProducts] = useState(initialProducts);
   const [reloadKey, setReloadKey] = useState(0);
   const [customerPhone, setCustomerPhone] = useState("");
   const [placing, setPlacing] = useState(false);
@@ -457,7 +457,7 @@ export default function App() {
     if (!user) { setLoginModalOpen(true); setCheckoutError("سجّل الدخول أولاً لإتمام الطلب."); return; }
     if (customerPhone.replace(/\D/g, "").length < 7) { setCheckoutError("أدخل رقم جوالك للتواصل والتوصيل."); return; }
     const method = user.role === "credit" && paymentMethod === "credit" ? "credit" : "haseb";
-    const courier = COURIERS[Math.floor(Math.random() * COURIERS.length)];
+    const courier = { name: '', phone: '', zone: '' }; // Assigned by the merchant, never invented at checkout.
     setPlacing(true);
     const { data, error } = await supabase.rpc("place_order", {
       p_items: cart.map((c) => ({ product_id: c.id, is_half: c.isHalf, quantity: c.quantity })),
@@ -697,12 +697,12 @@ export default function App() {
                     <PhoneCall className="w-6 h-6" />
                   </div>
                   <div>
-                    <h4 className="font-bold text-sm text-white">إدارة المبيعات المباشرة</h4>
+                    <h3 className="font-bold text-sm text-white">إدارة المبيعات المباشرة</h3>
                     <p className="text-xs text-gray-400">علي صادق</p>
-                    <p className="text-lg font-black text-[#34D399] dir-ltr mt-1">+967 736 520 627</p>
+                    <p className="text-lg font-black text-[#34D399] dir-ltr mt-1">+967 770 414 539</p>
                   </div>
                   <a
-                    href="https://wa.me/967736520627"
+                    href="https://wa.me/967770414539"
                     target="_blank"
                     rel="noreferrer"
                     className="block w-full py-2 bg-[#34D399] text-[#0F2137] text-xs font-black rounded-xl hover:brightness-110 transition-all shadow-md"
@@ -1183,7 +1183,7 @@ export default function App() {
                     {products.map((p) => (
                       <tr key={p.id} className="border-b hover:bg-gray-50">
                         <td className="p-3 flex items-center gap-2">
-                          <img src={p.imageUrl} className="w-8 h-8 rounded-lg object-cover" />
+                          <img src={p.imageUrl} alt={p.name} className="w-8 h-8 rounded-lg object-cover" />
                           <span className="font-bold text-[#0F2137]">{p.name}</span>
                         </td>
                         <td className="p-3 text-gray-500">
@@ -1265,7 +1265,7 @@ export default function App() {
                         className="bg-gray-50 p-3 rounded-2xl border border-gray-200 flex items-center justify-between gap-3"
                       >
                         <div className="flex items-center gap-3">
-                          <img src={item.imageUrl} className="w-12 h-12 rounded-xl object-cover" />
+                          <img src={item.imageUrl} alt={item.name} className="w-12 h-12 rounded-xl object-cover" />
                           <div>
                             <h4 className="font-bold text-xs text-[#0F2137]">{item.name}</h4>
                             <span className="text-[11px] text-gray-500 block">
@@ -1453,7 +1453,7 @@ export default function App() {
             {/* تفاصيل البطاقة والمندوب */}
             <div className="p-6 space-y-4 text-xs">
               {/* بطاقة مندوب التوصيل الفورية */}
-              <div className="bg-gradient-to-r from-emerald-50 to-teal-50 p-4 rounded-2xl border border-emerald-200 space-y-2">
+              {completedOrder.courier?.name && completedOrder.courier?.phone ? <div className="bg-gradient-to-r from-emerald-50 to-teal-50 p-4 rounded-2xl border border-emerald-200 space-y-2">
                 <div className="flex items-center justify-between border-b border-emerald-200 pb-2">
                   <span className="font-extrabold text-[#0F2137] flex items-center gap-1.5">
                     <Truck className="w-4 h-4 text-emerald-600" />
@@ -1476,7 +1476,7 @@ export default function App() {
                     {completedOrder.courier.phone}
                   </a>
                 </div>
-              </div>
+              </div> : <p className="text-muted-foreground">التوصيل بترتيب المتجر بعد اعتماد الطلب.</p>}
 
               {/* ملخص المبالغ والمنتجات */}
               <div className="bg-gray-50 p-4 rounded-2xl border border-gray-200 space-y-2">
@@ -1656,7 +1656,7 @@ export default function App() {
           <div className="space-y-3">
             <h4 className="font-extrabold text-sm text-white">التواصل والخدمة المباشرة</h4>
             <p className="text-gray-300">مسؤول المبيعات والمحاسبة: <strong>علي صادق</strong></p>
-            <p className="text-[#34D399] font-black text-sm dir-ltr">+967 736 520 627</p>
+            <p className="text-[#34D399] font-black text-sm dir-ltr" dir="ltr">+967 770 414 539</p>
             <div className="pt-2">
               <span className="bg-[#34D399]/20 text-[#34D399] px-3 py-1 rounded-full text-[11px] font-bold">
                 خدمة سداد حاسب / بنك الكريمي متوفرة 💳

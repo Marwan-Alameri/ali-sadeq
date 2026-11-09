@@ -5,8 +5,14 @@
 - [x] Admin-only SAR, commission tiers, required receipt screening and bank confirmation — boundary tests and rejected-preview flow verified
 - [x] Phase 3: admin product management + image upload
 - [x] Read real Haseb QR reference with AI; enforced timestamp/reference/amount matching; old reference correctly fails new-order timing
-- [ ] End-to-end acceptance of a matching new receipt and merchant bank confirmation — blocked on a new matching transfer and real receiving account details
+- [ ] End-to-end acceptance of a matching new receipt and merchant bank confirmation — blocked on a current matching transfer and verified beneficiary name (Haseb service 1744368 configured)
 - [x] Daily/weekly/monthly platform financial reports and Excel/CSV/PDF downloads; 20 USD subscription kept separate; historical missing commissions flagged
-- [x] Phase 4: orders, invoices, Haseb payment confirmation, WhatsApp
+- [x] Phase 4: orders, invoices, Haseb payment-review workflow and manual merchant WhatsApp link (not an automated bot)
 - [x] Phase 5: platform-only credit approval, merchant-entered limits, repayments and downloadable statements; authenticated order/payment/over-limit test passed and trial rows removed
-- [ ] Phase 6: security check + official publish
+- [x] Prelaunch mobile catalog/cart and authenticated finance/credit checks at desktop, 550px and 390px; no horizontal overflow or runtime errors observed
+- [x] Security corrections: proposed credit ceiling separate from approved ceiling; platform-only ceiling changes; restrict product-image reads to referenced catalog files; remove invented courier assignment; patched vulnerable dependencies
+- [ ] Deep security review results — external scan started; automated storage warning remains pending contextual assessment, not declared clean
+- [x] Google preparation: server-rendered real catalog, canonical, metadata, structured store data, router-derived sitemap and Google verification META token
+- [ ] Google verification and sitemap submission — blocked by user-deferred publishing; linked Google account currently has no verified property
+- [ ] Official order-only WhatsApp bot — blocked on the new dedicated Business number and official connection; personal number must not be connected
+- [ ] Official launch and approved domain — explicitly deferred by user

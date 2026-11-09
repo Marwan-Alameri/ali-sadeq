@@ -74,18 +74,18 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "محلات علي صادق" },
       { name: "description", content: "متجر علي صادق للتجارة العامة" },
-      { name: "author", content: "Lovable" },
+      { name: "author", content: "محلات علي صادق" },
       { property: "og:title", content: "محلات علي صادق" },
       { property: "og:description", content: "متجر علي صادق للتجارة العامة" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
     ],
     links: [
       {
