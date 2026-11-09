@@ -22,6 +22,27 @@
       "when": 1793923843870,
       "tag": "0002_orders_invoices",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794185563291,
+      "tag": "0003_commission_receipts_product_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794185586277,
+      "tag": "0004_atomic_receipt_validation",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794185875369,
+      "tag": "0005_restrict_internal_financial_receipt_access",
+      "breakpoints": true
     }
   ]
 }

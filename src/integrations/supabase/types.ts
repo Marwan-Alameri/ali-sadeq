@@ -38,6 +38,44 @@ export type Database = {
         }
         Relationships: []
       }
+      order_financials: {
+        Row: {
+          base_sar: number
+          base_yer: number
+          commission_sar: number
+          commission_yer: number
+          order_id: string
+          rate_sar: number
+          rate_yer: number
+        }
+        Insert: {
+          base_sar: number
+          base_yer: number
+          commission_sar: number
+          commission_yer: number
+          order_id: string
+          rate_sar: number
+          rate_yer: number
+        }
+        Update: {
+          base_sar?: number
+          base_yer?: number
+          commission_sar?: number
+          commission_yer?: number
+          order_id?: string
+          rate_sar?: number
+          rate_yer?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_financials_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       order_items: {
         Row: {
           id: number
@@ -154,6 +192,44 @@ export type Database = {
         }
         Relationships: []
       }
+      payment_receipts: {
+        Row: {
+          id: string
+          image_hash: string
+          order_id: string
+          reference: string
+          storage_path: string
+          user_id: string
+          verified_at: string
+        }
+        Insert: {
+          id?: string
+          image_hash: string
+          order_id: string
+          reference: string
+          storage_path: string
+          user_id: string
+          verified_at?: string
+        }
+        Update: {
+          id?: string
+          image_hash?: string
+          order_id?: string
+          reference?: string
+          storage_path?: string
+          user_id?: string
+          verified_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_receipts_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       products: {
         Row: {
           category_id: string
@@ -231,6 +307,38 @@ export type Database = {
         }
         Relationships: []
       }
+      receipt_checks: {
+        Row: {
+          blocked: boolean
+          created_at: string
+          id: string
+          order_id: string
+          user_id: string
+        }
+        Insert: {
+          blocked?: boolean
+          created_at?: string
+          id?: string
+          order_id: string
+          user_id: string
+        }
+        Update: {
+          blocked?: boolean
+          created_at?: string
+          id?: string
+          order_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "receipt_checks_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           id: string
@@ -254,6 +362,20 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      commission_rate: {
+        Args: { p_currency: string; p_method: string; p_total: number }
+        Returns: number
+      }
+      finalize_payment_receipt: {
+        Args: {
+          p_hash: string
+          p_order: string
+          p_path: string
+          p_ref: string
+          p_user: string
+        }
+        Returns: undefined
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

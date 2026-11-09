@@ -38,6 +38,9 @@ import {
   Award
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { pricedTotal, canUseSAR, stockNeeded } from "@/lib/store-rules";
+import { uploadImage, productImageUrl } from "@/lib/store-media";
 import { lovable } from "@/integrations/lovable/index";
 import { OrdersPanel, HasebPayBox, fetchOrder, openWhatsApp, printInvoice, fmt } from "./orders";
 
@@ -217,9 +220,9 @@ export default function App() {
   const [checkoutError, setCheckoutError] = useState("");
   // تحميل المنتجات من قاعدة البيانات
   useEffect(() => {
-    supabase.from("products").select("*").order("id").then(({ data, error }) => {
+    supabase.from("products").select("*").order("id").then(async ({ data, error }) => {
       if (error || !data) return;
-      setProducts(data.map((r) => ({
+      setProducts(await Promise.all(data.map(async (r) => ({
         id: r.id,
         name: r.name,
         category: r.category_id,
@@ -228,12 +231,14 @@ export default function App() {
         priceSAR: Number(r.price_sar),
         stockCartons: r.stock_cartons,
         expiryDate: r.expiry_date ?? "",
-        imageUrl: r.image_url || INITIAL_PRODUCTS.find((p) => p.name === r.name)?.imageUrl || "",
+        imageSource: r.image_url || "",
+        imageUrl: await productImageUrl(r.image_url) || INITIAL_PRODUCTS.find((p) => p.name === r.name)?.imageUrl || "",
         salesCount: r.sales_count,
         isPopular: r.is_popular,
-      })));
+      })))) ;
     });
   }, [reloadKey]);
+  useEffect(() => { const timer = setInterval(() => setReloadKey(k => k + 1), 3000000); return () => clearInterval(timer); }, []);
   const [cart, setCart] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -270,6 +275,10 @@ export default function App() {
     imageUrl: ""
   });
   const [editingProductId, setEditingProductId] = useState(null);
+  const [productFile, setProductFile] = useState(null);
+  const [productBusy, setProductBusy] = useState(false);
+  const [productMessage, setProductMessage] = useState("");
+  useEffect(() => { if (!canUseSAR(user?.role)) setCurrency("YER"); }, [user?.role]);
 
   // --- حسابات السلة والمبالغ ---
   const cartSubtotalYER = useMemo(() => {
@@ -284,8 +293,11 @@ export default function App() {
   const deliveryFeeYER = deliveryZone === "free" ? 0 : 1500;
   const deliveryFeeSAR = deliveryZone === "free" ? 0 : 4;
 
-  const totalYER = cartSubtotalYER + (cart.length > 0 ? deliveryFeeYER : 0);
-  const totalSAR = cartSubtotalSAR + (cart.length > 0 ? deliveryFeeSAR : 0);
+  const effectiveMethod = user?.isApprovedCredit && paymentMethod === "credit" ? "credit" : "haseb";
+  const pricingYER = pricedTotal(cartSubtotalYER, cart.length ? deliveryFeeYER : 0, "YER", effectiveMethod);
+  const pricingSAR = pricedTotal(cartSubtotalSAR, cart.length ? deliveryFeeSAR : 0, "SAR", effectiveMethod);
+  const totalYER = pricingYER.total;
+  const totalSAR = pricingSAR.total;
 
   // --- تسجيل الدخول الحقيقي (Lovable Cloud) ---
   const [authMode, setAuthMode] = useState("signin"); // signin | signup
@@ -368,7 +380,7 @@ export default function App() {
     setCart((prev) => {
       const existing = prev.find((item) => item.id === product.id && item.isHalf === isHalf);
       if (existing) {
-        if (existing.quantity >= product.stockCartons) {
+        if (prev.filter(i => i.id === product.id).reduce((n,i) => n + stockNeeded(i.quantity + (i.isHalf === isHalf ? 1 : 0), i.isHalf), 0) > product.stockCartons) {
           alert(`عذراً، التكمية المطلوبة تتجاوز المخزون المتاح (${product.stockCartons})`);
           return prev;
         }
@@ -378,6 +390,8 @@ export default function App() {
             : item
         );
       } else {
+        const used = prev.filter(i => i.id === product.id).reduce((n,i) => n + stockNeeded(i.quantity,i.isHalf),0);
+        if (used + 1 > product.stockCartons) { alert("الكمية تتجاوز المخزون المتاح"); return prev; }
         // حساب سعر النصف كرتون تلقائياً إذا تم اختيار نصف كرتون
         const priceYER = isHalf ? Math.ceil(product.priceYER / 2) + 500 : product.priceYER;
         const priceSAR = isHalf ? Math.ceil(product.priceSAR / 2) + 2 : product.priceSAR;
@@ -403,6 +417,9 @@ export default function App() {
         .map((item) => {
           if (item.id === id && item.isHalf === isHalf) {
             const newQty = item.quantity + delta;
+            const stock = products.find(p => p.id === id)?.stockCartons ?? 0;
+            const used = prev.filter(i => i.id === id).reduce((n,i) => n + stockNeeded(i.isHalf === isHalf ? Math.max(0,newQty) : i.quantity, i.isHalf),0);
+            if (used > stock) { alert("الكمية تتجاوز المخزون المتاح"); return item; }
             return newQty > 0 ? { ...item, quantity: newQty } : null;
           }
           return item;
@@ -451,6 +468,7 @@ export default function App() {
     if (error) { setPlacing(false); setCheckoutError(error.message || "تعذر إرسال الطلب، حاول مرة أخرى."); return; }
     const order = await fetchOrder(data.id);
     setPlacing(false);
+    if (!order) { setCart([]); setReloadKey(k => k + 1); setCheckoutError("حُفظ الطلب؛ تابع تفاصيله من طلباتي."); return; }
     setCompletedOrder({ ...order, courier: { ...courier, name: order.courier_name, phone: order.courier_phone } });
     setCart([]);
     setClientNotes("");
@@ -459,76 +477,42 @@ export default function App() {
   };
 
   // --- لوحة التحكم: إضافة وتعديل منتج ---
-  const handleSaveProduct = (e) => {
+  const handleSaveProduct = async (e) => {
     e.preventDefault();
-    if (!newProd.name || !newProd.priceYER) return;
-
-    if (editingProductId) {
-      setProducts((prev) =>
-        prev.map((p) =>
-          p.id === editingProductId
-            ? {
-                ...p,
-                name: newProd.name,
-                category: newProd.category,
-                unitType: newProd.unitType,
-                priceYER: Number(newProd.priceYER),
-                priceSAR: Number(newProd.priceSAR),
-                stockCartons: Number(newProd.stockCartons),
-                expiryDate: newProd.expiryDate || "2027-01-01",
-                imageUrl: newProd.imageUrl || "https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&q=80&w=400"
-              }
-            : p
-        )
-      );
-      setEditingProductId(null);
-    } else {
-      const created = {
-        id: Date.now(),
-        name: newProd.name,
-        category: newProd.category,
-        unitType: newProd.unitType,
-        priceYER: Number(newProd.priceYER),
-        priceSAR: Number(newProd.priceSAR),
-        stockCartons: Number(newProd.stockCartons) || 10,
-        expiryDate: newProd.expiryDate || "2027-01-01",
-        imageUrl: newProd.imageUrl || "https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&q=80&w=400",
-        salesCount: 0,
-        isPopular: false
-      };
-      setProducts([created, ...products]);
-    }
-
-    setNewProd({
-      name: "",
-      category: "staples",
-      unitType: "كرتون",
-      priceYER: "",
-      priceSAR: "",
-      stockCartons: "",
-      expiryDate: "",
-      imageUrl: ""
-    });
+    if (user?.role !== "admin" || productBusy) return;
+    setProductMessage(""); setProductBusy(true);
+    let uploaded = "";
+    try {
+      const stock = Number(newProd.stockCartons);
+      if (!newProd.name.trim() || !newProd.unitType.trim() || Number(newProd.priceYER) <= 0 || Number(newProd.priceSAR) <= 0 || !Number.isInteger(stock) || stock < 0) throw new Error("أدخل اسم المنتج وأسعاراً موجبة ومخزوناً صحيحاً غير سالب.");
+      let image = newProd.imageUrl;
+      if (productFile) { uploaded = await uploadImage(productFile, "product-images", user.id); image = `product-images/${uploaded}`; }
+      const record = { name:newProd.name.trim(), category_id:newProd.category, unit_type:newProd.unitType.trim(), price_yer:Number(newProd.priceYER), price_sar:Number(newProd.priceSAR), stock_cartons:stock, expiry_date:newProd.expiryDate || null, image_url:image || null };
+      const query = editingProductId ? supabase.from("products").update(record).eq("id",editingProductId) : supabase.from("products").insert(record);
+      const { data, error } = await query.select("id").single();
+      if (error || !data) throw new Error("تعذر حفظ المنتج. تحقق من البيانات والصلاحيات.");
+      setEditingProductId(null); setProductFile(null);
+      setNewProd({ name:"",category:"staples",unitType:"كرتون",priceYER:"",priceSAR:"",stockCartons:"",expiryDate:"",imageUrl:"" });
+      setReloadKey(k => k + 1); setProductMessage("تم حفظ المنتج بنجاح.");
+    } catch (error) {
+      if (uploaded) await supabase.storage.from("product-images").remove([uploaded]);
+      setProductMessage(error.message || "تعذر حفظ المنتج.");
+    } finally { setProductBusy(false); }
   };
 
   const handleEditClick = (p) => {
-    setEditingProductId(p.id);
-    setNewProd({
-      name: p.name,
-      category: p.category,
-      unitType: p.unitType,
-      priceYER: p.priceYER,
-      priceSAR: p.priceSAR,
-      stockCartons: p.stockCartons,
-      expiryDate: p.expiryDate,
-      imageUrl: p.imageUrl
-    });
+    setProductFile(null); setProductMessage(""); setEditingProductId(p.id);
+    setNewProd({ name:p.name,category:p.category,unitType:p.unitType,priceYER:p.priceYER,priceSAR:p.priceSAR,stockCartons:p.stockCartons,expiryDate:p.expiryDate,imageUrl:p.imageSource || p.imageUrl });
   };
-
-  const handleDeleteProduct = (id) => {
-    if (confirm("هل أنت تأكد من حذف هذا المنتج نهائياً من المخزون؟")) {
-      setProducts((prev) => prev.filter((p) => p.id !== id));
-    }
+  const handleDeleteProduct = async (id) => {
+    if (user?.role !== "admin" || productBusy || !confirm("هل تريد حذف المنتج نهائياً؟ الفواتير السابقة ستبقى محفوظة.")) return;
+    setProductBusy(true);
+    try {
+      const { data, error } = await supabase.from("products").delete().eq("id",id).select("id").single();
+      if (error || !data) throw new Error("تعذر حذف المنتج.");
+      setCart(prev => prev.filter(i => i.id !== id)); setReloadKey(k => k + 1); setProductMessage("تم حذف المنتج.");
+    } catch (error) { setProductMessage(error.message); }
+    finally { setProductBusy(false); }
   };
 
   const toggleCreditApproval = (email) => {
@@ -554,35 +538,16 @@ export default function App() {
                 خدمة الجملة والتجزئة المباشرة
               </span>
             </div>
-            <div className="flex items-center gap-3">
-              {/* محول العملة YER / SAR */}
-              <div className="flex items-center bg-[#0F2137] rounded-lg p-0.5 border border-[#34D399]/30">
-                <button
-                  onClick={() => setCurrency("YER")}
-                  className={`px-2 py-0.5 text-xs rounded-md transition-all font-bold ${
-                    currency === "YER"
-                      ? "bg-[#34D399] text-[#0F2137]"
-                      : "text-gray-300 hover:text-white"
-                  }`}
-                >
-                  ريال يمني (YER)
-                </button>
-                <button
-                  onClick={() => setCurrency("SAR")}
-                  className={`px-2 py-0.5 text-xs rounded-md transition-all font-bold ${
-                    currency === "SAR"
-                      ? "bg-[#34D399] text-[#0F2137]"
-                      : "text-gray-300 hover:text-white"
-                  }`}
-                >
-                  ريال سعودي (SAR)
-                </button>
+            <div className="flex min-w-0 flex-wrap items-center gap-3">
+              <div className="flex items-center gap-1">
+                <Button size="sm" variant={currency === "YER" ? "secondary" : "ghost"} onClick={() => setCurrency("YER")}>ريال يمني (YER)</Button>
+                <Button size="sm" variant={currency === "SAR" ? "secondary" : "ghost"} disabled={!canUseSAR(user?.role)} title="الريال السعودي متاح للأدمن فقط" onClick={() => { if (canUseSAR(user?.role)) setCurrency("SAR"); }}>ريال سعودي (SAR)</Button>
               </div>
 
               {/* أزرار تسجيل الدخول وحساب المستخدم */}
               {user ? (
-                <div className="flex items-center gap-2">
-                  <span className="bg-[#34D399]/20 text-[#34D399] text-xs px-2.5 py-0.5 rounded-full flex items-center gap-1 font-semibold">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="bg-[#34D399]/20 text-[#34D399] text-xs px-2.5 py-0.5 rounded-md flex items-center gap-1 font-semibold break-words">
                     <UserCheck className="w-3 h-3" />
                     {user.name} ({user.role === "admin" ? "أدمن" : user.role === "credit" ? "عميل أجل" : "عميل"})
                   </span>
@@ -607,7 +572,7 @@ export default function App() {
         </div>
 
         {/* الشريط الرئيسي للهوية واللوجو */}
-        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3 cursor-pointer" onClick={() => setActiveTab("store")}>
             <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-[#0F2137] to-[#1E3A8A] border-2 border-[#34D399] flex items-center justify-center p-1.5 shadow-lg relative overflow-hidden group">
               <Box className="w-7 h-7 text-[#34D399] transform group-hover:scale-110 transition-transform" />
@@ -616,7 +581,7 @@ export default function App() {
               </div>
             </div>
             <div>
-              <h1 className="text-xl md:text-2xl font-black tracking-tight text-white flex items-center gap-2">
+              <h1 className="text-xl md:text-2xl font-black text-white flex flex-wrap items-center gap-2">
                 محلات علي صادق
                 <span className="text-xs bg-[#34D399] text-[#0F2137] px-2 py-0.5 rounded-full font-extrabold">
                   جملة & تجزئة
@@ -627,7 +592,7 @@ export default function App() {
           </div>
 
           {/* التنقل بين المتجر ولواحة التحكم السريعة */}
-          <div className="flex items-center gap-3">
+          <div className="flex max-w-full flex-wrap items-center gap-3">
             {user && user.role !== "admin" && (
               <button
                 onClick={() => setActiveTab(activeTab === "myorders" ? "store" : "myorders")}
@@ -637,7 +602,7 @@ export default function App() {
               </button>
             )}
             {user && user.role === "admin" && (
-              <div className="flex bg-[#0A1625] p-1 rounded-xl border border-gray-700">
+              <div className="flex flex-wrap bg-[#0A1625] p-1 rounded-xl border border-gray-700">
                 <button
                   onClick={() => setActiveTab("orders")}
                   className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${activeTab === "orders" ? "bg-[#34D399] text-[#0F2137]" : "text-gray-300 hover:text-white"}`}
@@ -810,7 +775,9 @@ export default function App() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
               {filteredProducts.map((product) => {
                 const isOutOfStock = product.stockCartons <= 0;
-                const price = currency === "YER" ? product.priceYER : product.priceSAR;
+                const shownYER = pricedTotal(product.priceYER,0,"YER",effectiveMethod).total;
+                const shownSAR = pricedTotal(product.priceSAR,0,"SAR",effectiveMethod).total;
+                const price = currency === "YER" ? shownYER : shownSAR;
                 const currencyLabel = currency === "YER" ? "YER" : "SAR";
 
                 return (
@@ -828,7 +795,7 @@ export default function App() {
                         </span>
                       ) : product.stockCartons < 10 ? (
                         <span className="bg-amber-500 text-white text-[10px] font-black px-2.5 py-1 rounded-full shadow">
-                          متبقي {product.stockCartons} فقط!
+                          أوشك على النفاد — متبقي {product.stockCartons}
                         </span>
                       ) : null}
 
@@ -868,15 +835,15 @@ export default function App() {
                           <div className="flex justify-between items-center text-xs">
                             <span className="text-gray-600 font-medium">السعر (ريال يمني):</span>
                             <span className="font-black text-[#0F2137] text-sm">
-                              {product.priceYER.toLocaleString()} YER
+                              {fmt(shownYER)} YER
                             </span>
                           </div>
-                          <div className="flex justify-between items-center text-xs text-emerald-800">
+                          {user?.role === "admin" && currency === "SAR" && <div className="flex justify-between items-center text-xs text-emerald-800">
                             <span className="font-medium">السعر (ريال سعودي):</span>
                             <span className="font-bold text-xs">
-                              {product.priceSAR.toLocaleString()} SAR
+                              {fmt(shownSAR)} SAR
                             </span>
-                          </div>
+                          </div>}
                         </div>
                       </div>
                     </div>
@@ -1102,6 +1069,8 @@ export default function App() {
                   <label className="block font-bold text-gray-700 mb-1">السعر بالريال اليمني (YER)</label>
                   <input
                     type="number"
+                    min="0"
+                    step="any"
                     required
                     value={newProd.priceYER}
                     onChange={(e) => setNewProd({ ...newProd, priceYER: e.target.value })}
@@ -1114,6 +1083,8 @@ export default function App() {
                   <label className="block font-bold text-gray-700 mb-1">السعر بالريال السعودي (SAR)</label>
                   <input
                     type="number"
+                    min="0"
+                    step="any"
                     required
                     value={newProd.priceSAR}
                     onChange={(e) => setNewProd({ ...newProd, priceSAR: e.target.value })}
@@ -1126,6 +1097,8 @@ export default function App() {
                   <label className="block font-bold text-gray-700 mb-1">عدد الكراتين / الأكياس بالمخزن</label>
                   <input
                     type="number"
+                    min="0"
+                    step="any"
                     required
                     value={newProd.stockCartons}
                     onChange={(e) => setNewProd({ ...newProd, stockCartons: e.target.value })}
@@ -1144,23 +1117,18 @@ export default function App() {
                   />
                 </div>
 
-                <div className="md:col-span-2">
-                  <label className="block font-bold text-gray-700 mb-1">رابط صورة المنتج (أو التقاط من الجهاز)</label>
-                  <input
-                    type="text"
-                    value={newProd.imageUrl}
-                    onChange={(e) => setNewProd({ ...newProd, imageUrl: e.target.value })}
-                    placeholder="https://images.unsplash.com/..."
-                    className="w-full p-2.5 rounded-xl border border-gray-300 focus:border-[#34D399] outline-none"
-                  />
+                <div className="md:col-span-2 space-y-2">
+                  <label className="block font-bold text-foreground" htmlFor="product-image">صورة المنتج</label>
+                  <input id="product-image" type="file" accept="image/jpeg,image/png,image/webp" disabled={productBusy} onChange={e => setProductFile(e.target.files?.[0] || null)} className="w-full rounded-md border border-input bg-background p-2 text-foreground" />
+                  {productFile && <span className="text-muted-foreground">{productFile.name}</span>}
                 </div>
-
+                {productMessage && <p role="status" className="md:col-span-3 text-foreground">{productMessage}</p>}
                 <div className="md:col-span-3 flex justify-end gap-2 pt-2">
                   {editingProductId && (
                     <button
                       type="button"
                       onClick={() => {
-                        setEditingProductId(null);
+                        setEditingProductId(null); setProductFile(null); setProductMessage("");
                         setNewProd({
                           name: "",
                           category: "staples",
@@ -1178,12 +1146,9 @@ export default function App() {
                     </button>
                   )}
 
-                  <button
-                    type="submit"
-                    className="px-6 py-2.5 bg-[#0F2137] text-[#34D399] font-black rounded-xl hover:bg-[#1A365D] shadow-md transition-all"
-                  >
-                    {editingProductId ? "تحديث بيانات المنتج" : "حفظ وإضافة المنتج للمخزن"}
-                  </button>
+                  <Button type="submit" disabled={productBusy}>
+                    {productBusy ? "جاري الحفظ..." : editingProductId ? "تحديث بيانات المنتج" : "حفظ وإضافة المنتج للمخزن"}
+                  </Button>
                 </div>
               </form>
             </div>
@@ -1319,7 +1284,7 @@ export default function App() {
       {/* ================= MODAL / نافذة السلة والشراء ================= */}
       {isCartOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex justify-end">
-          <div className="w-full max-w-md bg-white h-full shadow-2xl flex flex-col justify-between animate-in slide-in-from-left duration-300">
+          <div role="dialog" aria-label="سلة الطلبات" className="w-full max-w-md min-w-0 shrink-0 bg-white h-full shadow-2xl flex flex-col justify-between">
             {/* رأس السلة */}
             <div className="bg-[#0F2137] text-white p-4 flex items-center justify-between border-b border-[#34D399]/30">
               <div className="flex items-center gap-2">
@@ -1354,7 +1319,7 @@ export default function App() {
                           <div>
                             <h4 className="font-bold text-xs text-[#0F2137]">{item.name}</h4>
                             <span className="text-[11px] text-gray-500 block">
-                              {item.unitTitle} ({currency === "YER" ? `${item.priceYER.toLocaleString()} YER` : `${item.priceSAR.toLocaleString()} SAR`})
+                              {item.unitTitle} ({currency === "YER" ? `${fmt(item.priceYER * pricingYER.factor)} YER` : `${fmt(item.priceSAR * pricingSAR.factor)} SAR`})
                             </span>
                           </div>
                         </div>
@@ -1498,10 +1463,10 @@ export default function App() {
                     <span>الإجمالي بالريال اليمني:</span>
                     <span className="text-base text-emerald-700">{totalYER.toLocaleString()} YER</span>
                   </div>
-                  <div className="flex justify-between font-bold text-gray-600">
+                  {user?.role === "admin" && <div className="flex justify-between font-bold text-gray-600">
                     <span>الإجمالي بالريال السعودي:</span>
-                    <span className="text-sm text-blue-700">{totalSAR.toLocaleString()} SAR</span>
-                  </div>
+                    <span className="text-sm text-blue-700">{fmt(totalSAR)} SAR</span>
+                  </div>}
                 </div>
 
                 {checkoutError && <p className="text-xs text-red-600 font-bold">{checkoutError}</p>}
@@ -1523,7 +1488,7 @@ export default function App() {
       {/* ================= MODAL / بطاقة نجاح الطلب ومندوب التوصيل ================= */}
       {completedOrder && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl border border-emerald-200 animate-in zoom-in-95 duration-200">
+          <div role="dialog" aria-label="تفاصيل الطلب" className="bg-white rounded-3xl max-w-lg w-full max-h-[90dvh] overflow-y-auto shadow-2xl border border-emerald-200 animate-in zoom-in-95 duration-200">
             {/* رأس البطاقة */}
             <div className="bg-[#0F2137] text-white p-6 text-center space-y-2 relative">
               <div className="w-16 h-16 bg-[#34D399] text-[#0F2137] rounded-full flex items-center justify-center mx-auto shadow-lg animate-bounce">
@@ -1573,14 +1538,14 @@ export default function App() {
                   <span>المبلغ الإجمالي (ريال يمني):</span>
                   <span className="text-emerald-700 font-black">{fmt(completedOrder.total_yer)} YER</span>
                 </div>
-                <div className="flex justify-between font-bold text-gray-600">
+                {user?.role === "admin" && <div className="flex justify-between font-bold text-gray-600">
                   <span>المبلغ الإجمالي (ريال سعودي):</span>
                   <span className="text-blue-700 font-black">{fmt(completedOrder.total_sar)} SAR</span>
-                </div>
+                </div>}
               </div>
 
               {completedOrder.status === "awaiting_payment" ? (
-                <HasebPayBox order={completedOrder} onDone={(o) => setCompletedOrder({ ...completedOrder, ...o })} />
+                <HasebPayBox admin={user?.role === "admin"} order={completedOrder} onDone={(o) => setCompletedOrder({ ...completedOrder, ...o })} />
               ) : completedOrder.status === "payment_review" ? (
                 <div className="bg-blue-50 border border-blue-200 rounded-2xl p-3 text-center font-bold text-blue-900">
                   تم إرسال طلبك ورقم عملية الدفع ✅ سيؤكد قسم المبيعات استلام المبلغ قريباً. تابع الحالة من "طلباتي".
@@ -1597,7 +1562,7 @@ export default function App() {
                   </button>
                 )}
                 <button
-                  onClick={() => printInvoice(completedOrder)}
+                  onClick={() => printInvoice(completedOrder, user?.role === "admin")}
                   className="w-full py-2 bg-[#0F2137] text-[#34D399] font-bold text-xs rounded-xl"
                 >
                   طباعة / حفظ الفاتورة

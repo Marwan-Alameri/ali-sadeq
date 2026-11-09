@@ -11,3 +11,6 @@
 
 - The storefront lives in src/components/store/StoreApp.tsx (ported from the client's original single-file app, ts-nocheck); catalog data comes from Lovable Cloud tables `categories`/`products` — why: keep the approved design while moving data server-side phase by phase.
 - Orders are created only via the `place_order` DB function (prices, stock and totals computed server-side); status changes go through `submit_payment` (customer) and `set_order_status` (admin) — why: clients cannot tamper with prices or other users' orders.
+- Commission tiers use pre-commission goods plus delivery as their base, independently per currency; distribute the surcharge across line prices and keep accounting in admin-only order_financials — why: checkout totals and saved invoices must agree without exposing internal commission records.
+- Store product image paths, not expiring signed URLs; product and receipt buckets remain private with scoped read/upload policies — why: workspace restrictions and receipt confidentiality require signed access.
+- Receipt screening uses an authenticated server function and atomic privileged finalization after owner checks; never treat image screening as bank payment confirmation — why: screenshots can be forged and concurrent submissions must not reuse references.
