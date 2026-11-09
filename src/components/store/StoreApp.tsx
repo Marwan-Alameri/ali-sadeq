@@ -213,7 +213,7 @@ const APPROVED_CREDIT_USERS = [
   { email: "newclient@taiz.com", name: "سوبرماركت البركة - المسبح", limitYER: 1000000, approved: false }
 ];
 
-export default function App({ initialProducts = [] }) {
+export default function App({ initialProducts = [] }: { initialProducts?: Array<{ id: number; name: string; category: string; unitType: string; priceYER: number; priceSAR: number; stockCartons: number; expiryDate: string; imageSource: string; imageUrl: string; salesCount: number; isPopular: boolean }> }) {
   // --- حالات التطبيق الأساسية ---
   const [products, setProducts] = useState(initialProducts);
   const [reloadKey, setReloadKey] = useState(0);

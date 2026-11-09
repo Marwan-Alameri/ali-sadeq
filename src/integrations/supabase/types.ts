@@ -43,6 +43,7 @@ export type Database = {
           balance: number
           credit_limit: number
           requested_by: string | null
+          requested_limit: number | null
           review_note: string | null
           reviewed_by: string | null
           status: string
@@ -53,6 +54,7 @@ export type Database = {
           balance?: number
           credit_limit?: number
           requested_by?: string | null
+          requested_limit?: number | null
           review_note?: string | null
           reviewed_by?: string | null
           status?: string
@@ -63,6 +65,7 @@ export type Database = {
           balance?: number
           credit_limit?: number
           requested_by?: string | null
+          requested_limit?: number | null
           review_note?: string | null
           reviewed_by?: string | null
           status?: string

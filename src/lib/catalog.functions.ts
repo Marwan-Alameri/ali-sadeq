@@ -1,4 +1,5 @@
 import { createServerFn } from '@tanstack/react-start';
+import type { Tables, Database } from '@/integrations/supabase/types';
 
 // Public catalog only. Never use the privileged client for crawler-visible data.
 export const getPublicCatalog = createServerFn({ method: 'GET' }).handler(async () => {
@@ -6,7 +7,7 @@ export const getPublicCatalog = createServerFn({ method: 'GET' }).handler(async 
   const key = process.env['SUPABASE_PUBLISHABLE_KEY'];
   const url = process.env['SUPABASE_URL'];
   if (!key || !url) throw new Error('تعذر تحميل قائمة المنتجات.');
-  const client = createClient(url, key, {
+  const client = createClient<Database>(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { fetch: (input, init) => {
       const headers = new Headers(init?.headers);
@@ -15,7 +16,7 @@ export const getPublicCatalog = createServerFn({ method: 'GET' }).handler(async 
       return fetch(input, { ...init, headers });
     } },
   });
-  const rows: Record<string, unknown>[] = [];
+  const rows: Omit<Tables<'products'>, 'created_at'>[] = [];
   for (let offset = 0; ; offset += 500) {
     const { data, error } = await client.from('products').select('id,name,category_id,unit_type,price_yer,price_sar,stock_cartons,expiry_date,image_url,sales_count,is_popular').order('id').range(offset, offset + 499);
     if (error) throw new Error('تعذر تحميل قائمة المنتجات.');
