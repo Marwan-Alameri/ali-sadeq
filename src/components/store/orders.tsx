@@ -8,8 +8,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { FileText, MessageSquare, RefreshCw, CreditCard } from "lucide-react";
 
 export const STORE_WHATSAPP = "967736520627";
-// بيانات حساب حاسب / الكريمي — تُستبدل بالبيانات الحقيقية من صاحب المتجر
-export const HASEB_ACCOUNT = { name: "محلات علي صادق للتجارة العامة", number: "سيُضاف قريباً", bank: "بنك الكريمي - خدمة حاسب" };
+// رقم خدمة حاسب الذي قدمه صاحب المشروع؛ ليس رقم حساب بنكي.
+export const HASEB_ACCOUNT = { name: "محلات علي صادق للتجارة العامة", number: "1744368", bank: "بنك الكريمي - خدمة حاسب" };
 
 export const STATUS_LABELS = {
   awaiting_payment: { t: "بانتظار الدفع", c: "bg-amber-100 text-amber-800" },
@@ -101,7 +101,7 @@ export function HasebPayBox({ order, onDone, admin = false }) {
     <section className="border-t border-border py-4 space-y-3 text-xs text-foreground">
       <h4 className="font-bold flex items-center gap-2"><CreditCard /> السداد عبر حاسب — الكريمي</h4>
       <p>المبلغ: <b>{fmt(order.total_yer)} YER</b>{admin && <> | {fmt(order.total_sar)} SAR</>}</p>
-      <div>الاسم: <b>{HASEB_ACCOUNT.name}</b><br />رقم الحساب: <b>{HASEB_ACCOUNT.number}</b></div>
+      <div>الاسم: <b>{HASEB_ACCOUNT.name}</b><br />رقم خدمة حاسب: <b>{HASEB_ACCOUNT.number}</b></div>
       <label className="block space-y-1"><span>رقم العملية</span><input disabled={busy} inputMode="numeric" maxLength={40} value={ref} onChange={e => setRef(e.target.value)} className="w-full rounded-md border border-input bg-background p-2" /></label>
       <label className="block space-y-1"><span>سند إتمام التحويل</span><input disabled={busy} type="file" accept="image/jpeg,image/png,image/webp" onChange={e => setFile(e.target.files?.[0] || null)} className="w-full rounded-md border border-input bg-background p-2" /></label>
       <p className="text-muted-foreground">سند النجاح النهائي فقط؛ شاشة «متابعة / إلغاء» لا تثبت الدفع. يظل الطلب قيد التحقق حتى يطابق التاجر التحويل بحسابه.</p>
