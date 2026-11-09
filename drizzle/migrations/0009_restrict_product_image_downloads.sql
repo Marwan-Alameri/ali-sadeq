@@ -1,0 +1,3 @@
+DROP POLICY IF EXISTS "Product image reads" ON storage.objects;
+CREATE POLICY "Admin product image read" ON storage.objects FOR SELECT TO authenticated USING (bucket_id = 'product-images' AND public.has_role(auth.uid(), 'admin'::public.app_role));
+COMMENT ON POLICY "Admin product image read" ON storage.objects IS 'Direct product-image reads are merchant-admin-only. Storefront images are signed server-side only after public catalog reference validation.';

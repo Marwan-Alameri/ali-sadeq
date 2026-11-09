@@ -64,6 +64,13 @@
       "when": 1794189800840,
       "tag": "0008_prelaunch_credit_limit_review",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1794191419587,
+      "tag": "0009_restrict_product_image_downloads",
+      "breakpoints": true
     }
   ]
 }

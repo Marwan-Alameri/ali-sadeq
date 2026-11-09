@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Close direct public product-image storage access; server signs catalog-referenced images; fresh scan has no critical finding and existing storefront sugar image remains visible
 - [x] Phase 1: port design + move catalog to database
 - [x] Phase 2: protected login (admin / credit / customer) — admin role granted to msadq2130@gmail.com
 - [x] Permanent product add/edit/delete, private image upload, stock and expiry fields — verified with admin account and reload
@@ -11,7 +12,7 @@
 - [x] Phase 5: platform-only credit approval, merchant-entered limits, repayments and downloadable statements; authenticated order/payment/over-limit test passed and trial rows removed
 - [x] Prelaunch mobile catalog/cart and authenticated finance/credit checks at desktop, 550px and 390px; no horizontal overflow or runtime errors observed
 - [x] Security corrections: proposed credit ceiling separate from approved ceiling; platform-only ceiling changes; restrict product-image reads to referenced catalog files; remove invented courier assignment; patched vulnerable dependencies
-- [ ] Deep security review results — external scan started; automated storage warning remains pending contextual assessment, not declared clean
+- [x] Earlier deep review returned no code findings; critical storage access corrected and closed after fresh database scan (two intentional informational catalog findings remain)
 - [x] Google preparation: server-rendered real catalog, canonical, metadata, structured store data, router-derived sitemap and Google verification META token
 - [ ] Google verification and sitemap submission — blocked by user-deferred publishing; linked Google account currently has no verified property
 - [ ] Official order-only WhatsApp bot — blocked on the new dedicated Business number and official connection; personal number must not be connected
