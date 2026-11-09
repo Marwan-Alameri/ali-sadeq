@@ -457,7 +457,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
     if (!user) { setLoginModalOpen(true); setCheckoutError("سجّل الدخول أولاً لإتمام الطلب."); return; }
     if (customerPhone.replace(/\D/g, "").length < 7) { setCheckoutError("أدخل رقم جوالك للتواصل والتوصيل."); return; }
     const method = user.role === "credit" && paymentMethod === "credit" ? "credit" : "haseb";
-    const courier = COURIERS[Math.floor(Math.random() * COURIERS.length)];
+    const courier = { name: '', phone: '', zone: '' }; // Assigned by the merchant, never invented at checkout.
     setPlacing(true);
     const { data, error } = await supabase.rpc("place_order", {
       p_items: cart.map((c) => ({ product_id: c.id, is_half: c.isHalf, quantity: c.quantity })),
@@ -1453,7 +1453,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
             {/* تفاصيل البطاقة والمندوب */}
             <div className="p-6 space-y-4 text-xs">
               {/* بطاقة مندوب التوصيل الفورية */}
-              <div className="bg-gradient-to-r from-emerald-50 to-teal-50 p-4 rounded-2xl border border-emerald-200 space-y-2">
+              {completedOrder.courier?.name && completedOrder.courier?.phone ? <div className="bg-gradient-to-r from-emerald-50 to-teal-50 p-4 rounded-2xl border border-emerald-200 space-y-2">
                 <div className="flex items-center justify-between border-b border-emerald-200 pb-2">
                   <span className="font-extrabold text-[#0F2137] flex items-center gap-1.5">
                     <Truck className="w-4 h-4 text-emerald-600" />
@@ -1476,7 +1476,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                     {completedOrder.courier.phone}
                   </a>
                 </div>
-              </div>
+              </div> : <p className="text-muted-foreground">التوصيل بترتيب المتجر بعد اعتماد الطلب.</p>}
 
               {/* ملخص المبالغ والمنتجات */}
               <div className="bg-gray-50 p-4 rounded-2xl border border-gray-200 space-y-2">
@@ -1656,7 +1656,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
           <div className="space-y-3">
             <h4 className="font-extrabold text-sm text-white">التواصل والخدمة المباشرة</h4>
             <p className="text-gray-300">مسؤول المبيعات والمحاسبة: <strong>علي صادق</strong></p>
-            <p className="text-[#34D399] font-black text-sm dir-ltr">+967 736 520 627</p>
+            <p className="text-[#34D399] font-black text-sm dir-ltr" dir="ltr">+967 770 414 539</p>
             <div className="pt-2">
               <span className="bg-[#34D399]/20 text-[#34D399] px-3 py-1 rounded-full text-[11px] font-bold">
                 خدمة سداد حاسب / بنك الكريمي متوفرة 💳
