@@ -40,7 +40,8 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { pricedTotal, canUseSAR, stockNeeded } from "@/lib/store-rules";
-import { uploadImage, productImageUrl } from "@/lib/store-media";
+import { uploadImage } from "@/lib/store-media";
+import { getPublicCatalog } from "@/lib/catalog.functions";
 import { lovable } from "@/integrations/lovable/index";
 import { FinancePanel } from "./FinancePanel";
 import { CreditPanel } from "./CreditPanel";
@@ -222,23 +223,9 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
   const [checkoutError, setCheckoutError] = useState("");
   // تحميل المنتجات من قاعدة البيانات
   useEffect(() => {
-    supabase.from("products").select("*").order("id").then(async ({ data, error }) => {
-      if (error || !data) return;
-      setProducts(await Promise.all(data.map(async (r) => ({
-        id: r.id,
-        name: r.name,
-        category: r.category_id,
-        unitType: r.unit_type,
-        priceYER: Number(r.price_yer),
-        priceSAR: Number(r.price_sar),
-        stockCartons: r.stock_cartons,
-        expiryDate: r.expiry_date ?? "",
-        imageSource: r.image_url || "",
-        imageUrl: await productImageUrl(r.image_url) || INITIAL_PRODUCTS.find((p) => p.name === r.name)?.imageUrl || "",
-        salesCount: r.sales_count,
-        isPopular: r.is_popular,
-      })))) ;
-    });
+    let active = true;
+    getPublicCatalog().then(data => { if (active) setProducts(data); }).catch(() => {});
+    return () => { active = false; };
   }, [reloadKey]);
   useEffect(() => { const timer = setInterval(() => setReloadKey(k => k + 1), 3000000); return () => clearInterval(timer); }, []);
   const [cart, setCart] = useState([]);

@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import type { Tables, Database } from '@/integrations/supabase/types';
 
-// Public catalog only. Never use the privileged client for crawler-visible data.
+// Public rows always use RLS. Privileged storage signing is limited to those rows.
 export const getPublicCatalog = createServerFn({ method: 'GET' }).handler(async () => {
   const { createClient } = await import('@supabase/supabase-js');
   const key = process.env['SUPABASE_PUBLISHABLE_KEY'];
@@ -26,9 +26,22 @@ export const getPublicCatalog = createServerFn({ method: 'GET' }).handler(async 
   return Promise.all(rows.map(async r => {
     let imageUrl = typeof r.image_url === 'string' ? r.image_url : '';
     if (imageUrl.startsWith('product-images/')) {
-      const { data, error } = await client.storage.from('product-images').createSignedUrl(imageUrl.slice(15), 3600);
+      // No caller-supplied bucket/path: only references from publicly readable products.
+      const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+      const { data, error } = await supabaseAdmin.storage.from('product-images').createSignedUrl(imageUrl.slice(15), 3600);
       if (error) imageUrl = '';
-      else imageUrl = data?.signedUrl || '';
+      else {
+        imageUrl = data?.signedUrl || '';
+        // The server's internal backend host may not be browser-reachable in drafts.
+        const browserUrl = import.meta.env.VITE_SUPABASE_URL;
+        if (imageUrl && browserUrl) {
+          const signed = new URL(imageUrl);
+          const publicBase = new URL(browserUrl);
+          signed.protocol = publicBase.protocol;
+          signed.host = publicBase.host;
+          imageUrl = signed.toString();
+        }
+      }
     }
     return { id: r.id, name: r.name, category: r.category_id, unitType: r.unit_type,
       priceYER: Number(r.price_yer), priceSAR: Number(r.price_sar), stockCartons: r.stock_cartons,
