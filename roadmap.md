@@ -9,4 +9,8 @@
 - [x] Daily/weekly/monthly platform financial reports and Excel/CSV/PDF downloads; 20 USD subscription kept separate; historical missing commissions flagged
 - [x] Phase 4: orders, invoices, Haseb payment confirmation, WhatsApp
 - [x] Phase 5: platform-only credit approval, merchant-entered limits, repayments and downloadable statements; authenticated order/payment/over-limit test passed and trial rows removed
-- [ ] Phase 6: security check + official publish
+- [ ] Prelaunch security review and mobile checks; fix confirmed issues
+- [ ] Google search preparation: metadata, crawlable catalog, sitemap, Search Console verification (no publishing)
+- [ ] Official order-only WhatsApp bot — blocked on the new dedicated Business number and official connection; personal number must not be connected
+- [ ] Real receipt and bank confirmation — blocked on a current matching transfer and verified beneficiary name
+- [ ] Official launch and approved domain — explicitly deferred by user
