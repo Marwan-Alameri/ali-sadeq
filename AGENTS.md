@@ -19,3 +19,4 @@
 - Financial exports use stored order_financials, distinguish missing historical accounting, and keep subscription currency separate; Excel/PDF libraries load only on demand — why: reports must not invent historical commissions or exchange rates.
 - Public catalog data is loaded during SSR through a session-free publishable client; never substitute demo stock on network errors — why: crawlers and customers must see the same actual inventory.
 - Sitemap inclusion is explicit per route and derived from the router; omit generated-time lastmod — why: private workflows must stay out of search and dates must reflect actual content changes.
+- Merchant credit-limit proposals are stored separately from the approved ceiling; only platform review changes purchasing capacity — why: an already approved account must not bypass company credit review.
