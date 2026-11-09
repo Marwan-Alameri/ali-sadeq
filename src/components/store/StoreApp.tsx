@@ -42,6 +42,8 @@ import { Button } from "@/components/ui/button";
 import { pricedTotal, canUseSAR, stockNeeded } from "@/lib/store-rules";
 import { uploadImage, productImageUrl } from "@/lib/store-media";
 import { lovable } from "@/integrations/lovable/index";
+import { FinancePanel } from "./FinancePanel";
+import { CreditPanel } from "./CreditPanel";
 import { OrdersPanel, HasebPayBox, fetchOrder, openWhatsApp, printInvoice, fmt } from "./orders";
 
 // --- البيانات الأولية الافتراضية للعلامة التجارية والمخزون ---
@@ -307,9 +309,10 @@ export default function App() {
 
   const loadUser = async (authUser) => {
     if (!authUser) { setUser(null); return; }
-    const [{ data: roles }, { data: profile }] = await Promise.all([
+    const [{ data: roles }, { data: profile }, { data: platformRole }] = await Promise.all([
       supabase.from("user_roles").select("role").eq("user_id", authUser.id),
       supabase.from("profiles").select("full_name, shop_name").eq("id", authUser.id).maybeSingle(),
+      supabase.rpc("is_platform_admin"),
     ]);
     const list = (roles || []).map((r) => r.role);
     const role = list.includes("admin") ? "admin" : list.includes("credit") ? "credit" : "guest";
@@ -318,7 +321,8 @@ export default function App() {
       email: authUser.email,
       role,
       name: profile?.shop_name || profile?.full_name || authUser.email?.split("@")[0] || "عميل المتجر",
-      isApprovedCredit: role === "credit",
+      isApprovedCredit: list.includes("credit"),
+      isPlatformAdmin: platformRole === true,
     });
   };
 
@@ -515,12 +519,6 @@ export default function App() {
     finally { setProductBusy(false); }
   };
 
-  const toggleCreditApproval = (email) => {
-    setApprovedUsers((prev) =>
-      prev.map((u) => (u.email === email ? { ...u, approved: !u.approved } : u))
-    );
-  };
-
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F2137] font-sans dir-rtl" dir="rtl">
       {/* ================= HEADER / شريط العناوين والتنقل ================= */}
@@ -634,6 +632,8 @@ export default function App() {
               </div>
             )}
 
+            {user?.isPlatformAdmin && <Button onClick={() => setActiveTab("finance")}>مالية المنصة</Button>}
+            {user && <Button variant="secondary" onClick={() => setActiveTab("credit")}>حسابات الآجل</Button>}
             {/* زر السلة العائم السريع */}
             <button
               onClick={() => setIsCartOpen(true)}
@@ -653,7 +653,11 @@ export default function App() {
 
       {/* ================= MAIN CONTENT AREA ================= */}
       <main className="max-w-7xl mx-auto px-4 py-6">
-        {activeTab === "orders" && user?.role === "admin" ? (
+        {activeTab === "finance" && user?.isPlatformAdmin ? (
+          <FinancePanel />
+        ) : activeTab === "credit" && user ? (
+          <CreditPanel userId={user.id} merchant={user.role === "admin"} platform={user.isPlatformAdmin} />
+        ) : activeTab === "orders" && user?.role === "admin" ? (
           <OrdersPanel admin userId={user.id} />
         ) : activeTab === "myorders" && user ? (
           <OrdersPanel userId={user.id} />
@@ -1153,61 +1157,7 @@ export default function App() {
               </form>
             </div>
 
-            {/* إدارة العملاء المعتمدين وتفعيل الشراء بالأجل */}
-            <div className="bg-white p-6 rounded-3xl border border-gray-200 shadow-sm space-y-4">
-              <h3 className="font-extrabold text-base text-[#0F2137] flex items-center gap-2 border-b pb-3">
-                <UserCheck className="w-5 h-5 text-purple-600" />
-                إدارة العملاء وتفعيل خيار (الشراء بالأجل)
-              </h3>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs text-right">
-                  <thead>
-                    <tr className="bg-gray-50 border-b text-gray-600">
-                      <th className="p-3">اسم التجاري / المحل</th>
-                      <th className="p-3">البريد الإلكتروني</th>
-                      <th className="p-3">سقف الائتمان (YER)</th>
-                      <th className="p-3">حالة واعتماد الأجل</th>
-                      <th className="p-3 text-center">الإجراء</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {approvedUsers.map((u) => (
-                      <tr key={u.email} className="border-b hover:bg-gray-50/50">
-                        <td className="p-3 font-bold text-[#0F2137]">{u.name}</td>
-                        <td className="p-3 text-gray-500 dir-ltr">{u.email}</td>
-                        <td className="p-3 font-semibold text-emerald-700">
-                          {u.limitYER.toLocaleString()} YER
-                        </td>
-                        <td className="p-3">
-                          {u.approved ? (
-                            <span className="bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full font-bold">
-                              معتمد للشراء بالأجل ✅
-                            </span>
-                          ) : (
-                            <span className="bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full font-bold">
-                              غير مفعل (دفع كاش/حاسب)
-                            </span>
-                          )}
-                        </td>
-                        <td className="p-3 text-center">
-                          <button
-                            onClick={() => toggleCreditApproval(u.email)}
-                            className={`px-3 py-1.5 rounded-lg font-bold text-xs transition-all ${
-                              u.approved
-                                ? "bg-red-100 text-red-700 hover:bg-red-200"
-                                : "bg-emerald-600 text-white hover:bg-emerald-700"
-                            }`}
-                          >
-                            {u.approved ? "إلغاء خاصية الأجل" : "اعتماد العميل بالأجل"}
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <CreditPanel userId={user.id} merchant platform={user.isPlatformAdmin} />
 
             {/* جدول إدارة كامل المنتجات بالمخزن */}
             <div className="bg-white p-6 rounded-3xl border border-gray-200 shadow-sm space-y-4">

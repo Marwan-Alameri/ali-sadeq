@@ -38,6 +38,87 @@ export type Database = {
         }
         Relationships: []
       }
+      credit_accounts: {
+        Row: {
+          balance: number
+          credit_limit: number
+          requested_by: string | null
+          review_note: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          balance?: number
+          credit_limit?: number
+          requested_by?: string | null
+          review_note?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          balance?: number
+          credit_limit?: number
+          requested_by?: string | null
+          review_note?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      credit_ledger: {
+        Row: {
+          actor_id: string | null
+          amount: number
+          created_at: string
+          id: string
+          kind: string
+          order_id: string | null
+          reference: string
+          user_id: string
+        }
+        Insert: {
+          actor_id?: string | null
+          amount: number
+          created_at?: string
+          id?: string
+          kind: string
+          order_id?: string | null
+          reference: string
+          user_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          amount?: number
+          created_at?: string
+          id?: string
+          kind?: string
+          order_id?: string | null
+          reference?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "credit_ledger_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "credit_ledger_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "credit_accounts"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       order_financials: {
         Row: {
           base_sar: number
@@ -230,6 +311,21 @@ export type Database = {
           },
         ]
       }
+      platform_admins: {
+        Row: {
+          created_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       products: {
         Row: {
           category_id: string
@@ -383,6 +479,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_platform_admin: { Args: never; Returns: boolean }
       place_order: {
         Args: {
           p_courier_name: string
@@ -395,6 +492,22 @@ export type Database = {
           p_zone: string
         }
         Returns: Json
+      }
+      record_credit_payment: {
+        Args: { p_amount: number; p_reference: string; p_user: string }
+        Returns: undefined
+      }
+      request_credit: {
+        Args: { p_limit: number; p_user: string }
+        Returns: undefined
+      }
+      review_credit: {
+        Args: { p_approve: boolean; p_note: string; p_user: string }
+        Returns: undefined
+      }
+      set_credit_limit: {
+        Args: { p_limit: number; p_user: string }
+        Returns: undefined
       }
       set_order_status: {
         Args: { p_order_id: string; p_status: string }
