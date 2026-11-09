@@ -538,7 +538,7 @@ export default function App() {
                 خدمة الجملة والتجزئة المباشرة
               </span>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-3">
               <div className="flex items-center gap-1">
                 <Button size="sm" variant={currency === "YER" ? "secondary" : "ghost"} onClick={() => setCurrency("YER")}>ريال يمني (YER)</Button>
                 <Button size="sm" variant={currency === "SAR" ? "secondary" : "ghost"} disabled={!canUseSAR(user?.role)} title="الريال السعودي متاح للأدمن فقط" onClick={() => { if (canUseSAR(user?.role)) setCurrency("SAR"); }}>ريال سعودي (SAR)</Button>
@@ -546,8 +546,8 @@ export default function App() {
 
               {/* أزرار تسجيل الدخول وحساب المستخدم */}
               {user ? (
-                <div className="flex items-center gap-2">
-                  <span className="bg-[#34D399]/20 text-[#34D399] text-xs px-2.5 py-0.5 rounded-full flex items-center gap-1 font-semibold">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="bg-[#34D399]/20 text-[#34D399] text-xs px-2.5 py-0.5 rounded-md flex items-center gap-1 font-semibold break-words">
                     <UserCheck className="w-3 h-3" />
                     {user.name} ({user.role === "admin" ? "أدمن" : user.role === "credit" ? "عميل أجل" : "عميل"})
                   </span>
@@ -572,7 +572,7 @@ export default function App() {
         </div>
 
         {/* الشريط الرئيسي للهوية واللوجو */}
-        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3 cursor-pointer" onClick={() => setActiveTab("store")}>
             <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-[#0F2137] to-[#1E3A8A] border-2 border-[#34D399] flex items-center justify-center p-1.5 shadow-lg relative overflow-hidden group">
               <Box className="w-7 h-7 text-[#34D399] transform group-hover:scale-110 transition-transform" />
@@ -581,7 +581,7 @@ export default function App() {
               </div>
             </div>
             <div>
-              <h1 className="text-xl md:text-2xl font-black tracking-tight text-white flex items-center gap-2">
+              <h1 className="text-xl md:text-2xl font-black text-white flex flex-wrap items-center gap-2">
                 محلات علي صادق
                 <span className="text-xs bg-[#34D399] text-[#0F2137] px-2 py-0.5 rounded-full font-extrabold">
                   جملة & تجزئة
@@ -592,7 +592,7 @@ export default function App() {
           </div>
 
           {/* التنقل بين المتجر ولواحة التحكم السريعة */}
-          <div className="flex items-center gap-3">
+          <div className="flex max-w-full flex-wrap items-center gap-3">
             {user && user.role !== "admin" && (
               <button
                 onClick={() => setActiveTab(activeTab === "myorders" ? "store" : "myorders")}
@@ -602,7 +602,7 @@ export default function App() {
               </button>
             )}
             {user && user.role === "admin" && (
-              <div className="flex bg-[#0A1625] p-1 rounded-xl border border-gray-700">
+              <div className="flex flex-wrap bg-[#0A1625] p-1 rounded-xl border border-gray-700">
                 <button
                   onClick={() => setActiveTab("orders")}
                   className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${activeTab === "orders" ? "bg-[#34D399] text-[#0F2137]" : "text-gray-300 hover:text-white"}`}
