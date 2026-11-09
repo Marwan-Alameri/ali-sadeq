@@ -1284,7 +1284,7 @@ export default function App() {
       {/* ================= MODAL / نافذة السلة والشراء ================= */}
       {isCartOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex justify-end">
-          <div className="w-full max-w-md bg-white h-full shadow-2xl flex flex-col justify-between animate-in slide-in-from-left duration-300">
+          <div role="dialog" aria-label="سلة الطلبات" className="w-full max-w-md min-w-0 shrink-0 bg-white h-full shadow-2xl flex flex-col justify-between">
             {/* رأس السلة */}
             <div className="bg-[#0F2137] text-white p-4 flex items-center justify-between border-b border-[#34D399]/30">
               <div className="flex items-center gap-2">
@@ -1488,7 +1488,7 @@ export default function App() {
       {/* ================= MODAL / بطاقة نجاح الطلب ومندوب التوصيل ================= */}
       {completedOrder && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl border border-emerald-200 animate-in zoom-in-95 duration-200">
+          <div role="dialog" aria-label="تفاصيل الطلب" className="bg-white rounded-3xl max-w-lg w-full max-h-[90dvh] overflow-y-auto shadow-2xl border border-emerald-200 animate-in zoom-in-95 duration-200">
             {/* رأس البطاقة */}
             <div className="bg-[#0F2137] text-white p-6 text-center space-y-2 relative">
               <div className="w-16 h-16 bg-[#34D399] text-[#0F2137] rounded-full flex items-center justify-center mx-auto shadow-lg animate-bounce">
