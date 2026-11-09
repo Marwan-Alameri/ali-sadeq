@@ -33,7 +33,7 @@ export const getPublicCatalog = createServerFn({ method: 'GET' }).handler(async 
       else {
         imageUrl = data?.signedUrl || '';
         // The server's internal backend host may not be browser-reachable in drafts.
-        const browserUrl = import.meta.env.VITE_SUPABASE_URL;
+        const browserUrl = import.meta.env['VITE_SUPABASE_URL'];
         if (imageUrl && browserUrl) {
           const signed = new URL(imageUrl);
           const publicBase = new URL(browserUrl);
