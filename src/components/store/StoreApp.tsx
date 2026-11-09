@@ -519,12 +519,6 @@ export default function App() {
     finally { setProductBusy(false); }
   };
 
-  const toggleCreditApproval = (email) => {
-    setApprovedUsers((prev) =>
-      prev.map((u) => (u.email === email ? { ...u, approved: !u.approved } : u))
-    );
-  };
-
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F2137] font-sans dir-rtl" dir="rtl">
       {/* ================= HEADER / شريط العناوين والتنقل ================= */}
