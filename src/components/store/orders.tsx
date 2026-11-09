@@ -1,5 +1,9 @@
 // @ts-nocheck
 import React, { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { useServerFn } from "@tanstack/react-start";
+import { validateReceipt } from "@/lib/receipts.functions";
+import { uploadImage } from "@/lib/store-media";
 import { supabase } from "@/integrations/supabase/client";
 import { FileText, MessageSquare, RefreshCw, CreditCard } from "lucide-react";
 
@@ -43,12 +47,13 @@ export function whatsappText(o) {
 }
 
 export function openWhatsApp(o) {
+  if (!o || !["confirmed", "delivered"].includes(o.status)) return;
   window.open(`https://api.whatsapp.com/send?phone=${STORE_WHATSAPP}&text=${encodeURIComponent(whatsappText(o))}`, "_blank");
 }
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-export function printInvoice(o) {
+export function printInvoice(o, admin = false) {
   const w = window.open("", "_blank");
   if (!w) return alert("اسمح بالنوافذ المنبثقة لطباعة الفاتورة");
   const rows = (o.order_items || []).map((i, idx) => `<tr><td>${idx + 1}</td><td>${esc(i.name)}</td><td>${esc(i.unit_title)}</td><td>${i.quantity}</td><td>${fmt(i.price_yer)}</td><td>${fmt(i.price_yer * i.quantity)}</td></tr>`).join("");
@@ -61,7 +66,7 @@ table{width:100%;border-collapse:collapse;margin-top:16px;font-size:13px}th,td{b
 <p><b>العميل:</b> ${esc(o.customer_name)} — ${esc(o.phone)}<br><b>التوصيل:</b> تعز - ${esc(o.neighborhood)}<br><b>الدفع:</b> ${o.payment_method === "credit" ? "آجل" : "حاسب / الكريمي"}${o.payment_ref ? " — رقم العملية: " + esc(o.payment_ref) : ""}</p>
 <table><thead><tr><th>#</th><th>الصنف</th><th>الوحدة</th><th>الكمية</th><th>السعر (YER)</th><th>المجموع (YER)</th></tr></thead><tbody>${rows}</tbody></table>
 <div class="tot"><div><span>المجموع:</span><b>${fmt(o.subtotal_yer)} YER</b></div><div><span>التوصيل:</span><b>${fmt(o.delivery_fee_yer)} YER</b></div>
-<div><span>الإجمالي:</span><b>${fmt(o.total_yer)} YER</b></div><div><span>بالسعودي:</span><b>${fmt(o.total_sar)} SAR</b></div></div>
+<div><span>الإجمالي:</span><b>${fmt(o.total_yer)} YER</b></div>${admin ? `<div><span>بالسعودي:</span><b>${fmt(o.total_sar)} SAR</b></div>` : ""}</div>
 ${o.notes ? `<p><b>ملاحظات:</b> ${esc(o.notes)}</p>` : ""}<script>window.onload=()=>window.print()</script></body></html>`);
   w.document.close();
 }
@@ -71,41 +76,54 @@ export function StatusBadge({ status }) {
   return <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${s.c}`}>{s.t}</span>;
 }
 
-export function HasebPayBox({ order, onDone }) {
+export function HasebPayBox({ order, onDone, admin = false }) {
   const [ref, setRef] = useState(order.payment_ref || "");
+  const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const inspect = useServerFn(validateReceipt);
   const submit = async () => {
+    if (busy) return;
     setErr(""); setBusy(true);
-    const { error } = await supabase.rpc("submit_payment", { p_order_id: order.id, p_ref: ref });
-    setBusy(false);
-    if (error) return setErr(error.message);
-    const fresh = await fetchOrder(order.id);
-    openWhatsApp(fresh);
-    onDone?.(fresh);
+    try {
+      if (!file) throw new Error("أرفق سند إتمام التحويل النهائي.");
+      const reference = ref.trim().replace(/[٠-٩]/g, d => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+      if (!/^[0-9]{3,40}$/.test(reference)) throw new Error("أدخل رقم العملية الرسمي بالأرقام.");
+      const path = await uploadImage(file, "payment-receipts", `${order.user_id}/${order.id}`);
+      const result = await inspect({ data: { orderId:order.id,path,reference } });
+      if (result.error) throw new Error(result.error);
+      const fresh = await fetchOrder(order.id);
+      if (fresh) onDone?.(fresh);
+    } catch (error) { setErr(error.message || "تعذر إرسال السند."); }
+    finally { setBusy(false); }
   };
   return (
-    <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2 text-xs">
-      <h4 className="font-black text-[#0F2137] flex items-center gap-1.5"><CreditCard className="w-4 h-4" /> ادفع عبر خدمة حاسب (بنك الكريمي)</h4>
-      <p>حوّل مبلغ <b className="text-emerald-700">{fmt(order.total_yer)} YER</b> (أو {fmt(order.total_sar)} SAR) إلى:</p>
-      <div className="bg-white rounded-xl p-2 border">
-        <div>الاسم: <b>{HASEB_ACCOUNT.name}</b></div>
-        <div>رقم الحساب: <b>{HASEB_ACCOUNT.number}</b></div>
-        <div className="text-gray-500">{HASEB_ACCOUNT.bank}</div>
-      </div>
-      <label className="block font-bold">بعد التحويل اكتب رقم العملية:</label>
-      <input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="مثال: 123456789" className="w-full p-2 rounded-xl border border-gray-300 bg-white" />
-      {err && <p className="text-red-600 font-bold">{err}</p>}
-      <button disabled={busy} onClick={submit} className="w-full py-2.5 bg-[#34D399] text-[#0F2137] font-black rounded-xl flex items-center justify-center gap-2 disabled:opacity-60">
-        <MessageSquare className="w-4 h-4" /> {busy ? "جاري الإرسال..." : "أكّدت الدفع — أرسل الطلب للمبيعات عبر واتساب"}
-      </button>
-    </div>
+    <section className="border-t border-border py-4 space-y-3 text-xs text-foreground">
+      <h4 className="font-bold flex items-center gap-2"><CreditCard /> السداد عبر حاسب — الكريمي</h4>
+      <p>المبلغ: <b>{fmt(order.total_yer)} YER</b>{admin && <> | {fmt(order.total_sar)} SAR</>}</p>
+      <div>الاسم: <b>{HASEB_ACCOUNT.name}</b><br />رقم الحساب: <b>{HASEB_ACCOUNT.number}</b></div>
+      <label className="block space-y-1"><span>رقم العملية</span><input disabled={busy} inputMode="numeric" maxLength={40} value={ref} onChange={e => setRef(e.target.value)} className="w-full rounded-md border border-input bg-background p-2" /></label>
+      <label className="block space-y-1"><span>سند إتمام التحويل</span><input disabled={busy} type="file" accept="image/jpeg,image/png,image/webp" onChange={e => setFile(e.target.files?.[0] || null)} className="w-full rounded-md border border-input bg-background p-2" /></label>
+      <p className="text-muted-foreground">سند النجاح النهائي فقط؛ شاشة «متابعة / إلغاء» لا تثبت الدفع. يظل الطلب قيد التحقق حتى يطابق التاجر التحويل بحسابه.</p>
+      {err && <p role="alert" className="text-destructive font-bold">{err}</p>}
+      <Button className="w-full whitespace-normal h-auto min-h-9" disabled={busy || !file} onClick={submit}>{busy ? "جاري فحص السند..." : "إرسال السند للتحقق من الدفع"}</Button>
+    </section>
   );
 }
 
 function OrderCard({ o, admin, onChanged }) {
   const [open, setOpen] = useState(false);
+  const [receiptURL, setReceiptURL] = useState("");
+  const [receiptError, setReceiptError] = useState("");
+  const showReceipt = async () => {
+    const { data: receipt } = await supabase.from("payment_receipts").select("storage_path").eq("order_id",o.id).maybeSingle();
+    if (!receipt) { setReceiptError("لا يوجد سند محفوظ لهذا الطلب."); return; }
+    const { data, error } = await supabase.storage.from("payment-receipts").createSignedUrl(receipt.storage_path,300);
+    if (error || !data) { setReceiptError("تعذر فتح السند."); return; }
+    setReceiptURL(data.signedUrl);
+  };
   const setStatus = async (s) => {
+    if (s === "confirmed" && !confirm("هل طابقت رقم العملية والمبلغ وتأكدت من وصول التحويل فعلياً لحسابك البنكي؟")) return;
     if (s === "cancelled" && !confirm("إلغاء الطلب وإرجاع الكمية للمخزون؟")) return;
     const { error } = await supabase.rpc("set_order_status", { p_order_id: o.id, p_status: s });
     if (error) return alert(error.message);
@@ -122,7 +140,7 @@ function OrderCard({ o, admin, onChanged }) {
         {admin && <> — <b>{o.customer_name}</b> ({o.phone}) — {o.neighborhood}</>}
       </div>
       {o.payment_ref && <div>رقم عملية حاسب: <b>{o.payment_ref}</b></div>}
-      <div className="font-black text-emerald-700">{fmt(o.total_yer)} YER <span className="text-blue-700">| {fmt(o.total_sar)} SAR</span></div>
+      <div className="font-black text-emerald-700">{fmt(o.total_yer)} YER {admin && <span className="text-blue-700">| {fmt(o.total_sar)} SAR</span>}</div>
       {open && (
         <ul className="bg-gray-50 rounded-xl p-2 space-y-1">
           {o.order_items.map((i) => <li key={i.id}>{i.name} ({i.unit_title}) × {i.quantity} = {fmt(i.price_yer * i.quantity)} YER</li>)}
@@ -130,10 +148,13 @@ function OrderCard({ o, admin, onChanged }) {
         </ul>
       )}
       {!admin && o.status === "awaiting_payment" && <HasebPayBox order={o} onDone={onChanged} />}
+      {receiptURL && <img src={receiptURL} alt="سند التحويل" className="w-full max-h-96 object-contain" />}
+      {receiptError && <p className="text-destructive">{receiptError}</p>}
       <div className="flex flex-wrap gap-2 pt-1">
+        {admin && o.payment_ref && <Button size="sm" variant="outline" onClick={showReceipt}>عرض سند التحويل</Button>}
         <button onClick={() => setOpen(!open)} className="px-3 py-1.5 rounded-lg bg-gray-100 font-bold">{open ? "إخفاء" : "التفاصيل"}</button>
-        <button onClick={() => printInvoice(o)} className="px-3 py-1.5 rounded-lg bg-[#0F2137] text-[#34D399] font-bold flex items-center gap-1"><FileText className="w-3.5 h-3.5" /> الفاتورة</button>
-        {!admin && o.status !== "awaiting_payment" && o.status !== "cancelled" && (
+        <button onClick={() => printInvoice(o,admin)} className="px-3 py-1.5 rounded-lg bg-[#0F2137] text-[#34D399] font-bold flex items-center gap-1"><FileText className="w-3.5 h-3.5" /> الفاتورة</button>
+        {!admin && ["confirmed","delivered"].includes(o.status) && (
           <button onClick={() => openWhatsApp(o)} className="px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-900 font-bold">واتساب</button>
         )}
         {admin && o.status !== "cancelled" && (
