@@ -2,12 +2,13 @@ import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
 import { receiptDecision } from './store-rules';
+import { receiptMatchesPayment } from './finance-rules';
 
 export const validateReceipt = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((value: unknown) => z.object({ orderId: z.string().uuid(), path: z.string().max(250), reference: z.string().trim().regex(/^[0-9]{3,40}$/) }).parse(value))
   .handler(async ({ data, context }) => {
-    const { data: order } = await context.supabase.from('orders').select('id,status,user_id,payment_method').eq('id', data.orderId).eq('user_id', context.userId).maybeSingle();
+    const { data: order } = await context.supabase.from('orders').select('id,status,user_id,payment_method,created_at,total_yer').eq('id', data.orderId).eq('user_id', context.userId).maybeSingle();
     if (!order || order.status !== 'awaiting_payment' || order.payment_method !== 'haseb') return { error: 'لا يمكن تحديث هذا الطلب.' };
     if (!data.path.startsWith(`${context.userId}/${data.orderId}/`) || data.path.includes('..')) return { error: 'مسار السند غير صالح.' };
     // Privileged writes only after verifying the order belongs to the authenticated caller.
@@ -33,6 +34,7 @@ export const validateReceipt = createServerFn({ method: 'POST' })
       const { inspectReceipt } = await import('./receipt-ai/inspect.server');
       const result = await inspectReceipt(key, bytes, jpeg ? 'image/jpeg' : png ? 'image/png' : 'image/webp');
       if (!receiptDecision(result, data.reference)) return { error: 'السند غير مقبول: يلزم سند نجاح نهائي ورقم عملية مطابق؛ شاشات متابعة/إلغاء لا تثبت الدفع.' };
+      if (!receiptMatchesPayment(result, order.created_at, Number(order.total_yer))) return { error: 'السند لا يطابق هذا الطلب: يجب أن يكون التحويل بعد إنشاء الطلب، ومبلغه مطابقاً للإجمالي بالريال اليمني، وتاريخه ووقته واضحين.' };
       const { error } = await supabaseAdmin.rpc('finalize_payment_receipt', { p_order: order.id, p_user: context.userId, p_path: data.path, p_hash: hash, p_ref: data.reference });
       if (error) return { error: 'تعذر اعتماد السند؛ ربما استُخدم رقم العملية مسبقاً أو تغيّرت حالة الطلب.' };
       return { error: null };
