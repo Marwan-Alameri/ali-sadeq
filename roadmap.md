@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Close direct public product-image storage access while retaining storefront display; recheck critical security findings
 - [x] Phase 1: port design + move catalog to database
 - [x] Phase 2: protected login (admin / credit / customer) — admin role granted to msadq2130@gmail.com
 - [x] Permanent product add/edit/delete, private image upload, stock and expiry fields — verified with admin account and reload
