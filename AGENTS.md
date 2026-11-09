@@ -17,3 +17,5 @@
 - Platform privileges live in a separate protected platform_admins table; merchant admin roles never grant financial-report access or credit approval — why: company and store responsibilities must remain independent.
 - Credit balances and append-only ledger entries are posted atomically by order triggers and authenticated RPCs with row locks; customer debt is denominated in YER — why: concurrent orders, repayments and cancellations must preserve the credit ceiling.
 - Financial exports use stored order_financials, distinguish missing historical accounting, and keep subscription currency separate; Excel/PDF libraries load only on demand — why: reports must not invent historical commissions or exchange rates.
+- Public catalog data is loaded during SSR through a session-free publishable client; never substitute demo stock on network errors — why: crawlers and customers must see the same actual inventory.
+- Sitemap inclusion is explicit per route and derived from the router; omit generated-time lastmod — why: private workflows must stay out of search and dates must reflect actual content changes.

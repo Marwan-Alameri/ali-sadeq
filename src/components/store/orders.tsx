@@ -7,7 +7,7 @@ import { uploadImage } from "@/lib/store-media";
 import { supabase } from "@/integrations/supabase/client";
 import { FileText, MessageSquare, RefreshCw, CreditCard } from "lucide-react";
 
-export const STORE_WHATSAPP = "967736520627";
+export const STORE_WHATSAPP = "967770414539";
 // رقم خدمة حاسب الذي قدمه صاحب المشروع؛ ليس رقم حساب بنكي.
 export const HASEB_ACCOUNT = { name: "محلات علي صادق للتجارة العامة", number: "1744368", bank: "بنك الكريمي - خدمة حاسب" };
 
