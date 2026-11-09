@@ -26,6 +26,12 @@ describe('Storefront image authorization', () => {
     await getPublicCatalog();
     expect(mocks.sign).not.toHaveBeenCalled();
   });
+  it('rejects malformed product paths before privileged signing', async () => {
+    mocks.range.mockResolvedValue({ data: [{ id: 1, image_url: 'product-images/../payment-receipts/private.jpg' }], error: null });
+    const rows = await getPublicCatalog();
+    expect(rows[0]?.imageUrl).toBe('');
+    expect(mocks.sign).not.toHaveBeenCalled();
+  });
   it('does not bypass a failed public catalog read with privileged access', async () => {
     mocks.range.mockResolvedValue({ data: null, error: { message: 'denied' } });
     await expect(getPublicCatalog()).rejects.toThrow('تعذر تحميل قائمة المنتجات.');

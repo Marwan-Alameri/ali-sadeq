@@ -26,9 +26,16 @@ export const getPublicCatalog = createServerFn({ method: 'GET' }).handler(async 
   return Promise.all(rows.map(async r => {
     let imageUrl = typeof r.image_url === 'string' ? r.image_url : '';
     if (imageUrl.startsWith('product-images/')) {
+      const path = imageUrl.slice('product-images/'.length);
+      if (!path || path.split('/').some(segment => !segment || segment === '.' || segment === '..') || /[%?#\\]/.test(path)) {
+        return { id: r.id, name: r.name, category: r.category_id, unitType: r.unit_type,
+          priceYER: Number(r.price_yer), priceSAR: Number(r.price_sar), stockCartons: r.stock_cartons,
+          expiryDate: r.expiry_date || '', imageSource: r.image_url || '', imageUrl: '',
+          salesCount: r.sales_count, isPopular: r.is_popular };
+      }
       // No caller-supplied bucket/path: only references from publicly readable products.
       const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-      const { data, error } = await supabaseAdmin.storage.from('product-images').createSignedUrl(imageUrl.slice(15), 3600);
+      const { data, error } = await supabaseAdmin.storage.from('product-images').createSignedUrl(path, 3600);
       if (error) imageUrl = '';
       else {
         imageUrl = data?.signedUrl || '';
