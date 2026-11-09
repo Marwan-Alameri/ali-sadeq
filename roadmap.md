@@ -4,7 +4,8 @@
 - [x] Permanent product add/edit/delete, private image upload, stock and expiry fields — verified with admin account and reload
 - [x] Admin-only SAR, commission tiers, required receipt screening and bank confirmation — boundary tests and rejected-preview flow verified
 - [x] Phase 3: admin product management + image upload
-- [ ] Valid Haseb receipt acceptance and bank matching — waiting for the promised real reference receipt and real Haseb account details
+- [ ] Screen real Haseb QR reference; enforce timestamp/reference/amount matching; merchant bank confirmation still requires real receiving account details
+- [ ] Daily/weekly/monthly platform financial reports and Excel/CSV/PDF downloads
 - [x] Phase 4: orders, invoices, Haseb payment confirmation, WhatsApp
-- [ ] Phase 5: credit accounts (limits, payments, statement)
+- [ ] Phase 5: platform-only credit approval, merchant-entered limits, repayments and downloadable statements
 - [ ] Phase 6: security check + official publish
