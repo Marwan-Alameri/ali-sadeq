@@ -12,6 +12,7 @@ export function CreditPanel({userId, merchant=false, platform=false}:{userId:str
   const [accounts,setAccounts]=useState<Tables<'credit_accounts'>[]>([]),[profiles,setProfiles]=useState<Tables<'profiles'>[]>([]),[ledger,setLedger]=useState<Tables<'credit_ledger'>[]>([]);
   const [selected,setSelected]=useState(userId),[limit,setLimit]=useState(''),[amount,setAmount]=useState(''),[reference,setReference]=useState(''),[note,setNote]=useState('');
   const [error,setError]=useState(''),[busy,setBusy]=useState(false),[loaded,setLoaded]=useState(false);
+  const [orderNumbers,setOrderNumbers]=useState<Record<string,string>>({});
   const manager=merchant||platform;
   const load=async()=>{
     setError('');
@@ -22,7 +23,11 @@ export function CreditPanel({userId, merchant=false, platform=false}:{userId:str
       let l=supabase.from('credit_ledger').select('*').order('created_at').order('id');if(!manager)l=l.eq('user_id',userId);
       const all:Tables<'credit_ledger'>[]=[];
       for(let offset=0;;offset+=1000){const {data,error}=await l.range(offset,offset+999);if(error)throw error;all.push(...(data||[]));if((data||[]).length<1000)break;}
-      setLedger(all);setLoaded(true);
+      setLedger(all);
+      const ids=[...new Set(all.map(e=>e.order_id).filter((id):id is string=>!!id))];
+      const numbers:Record<string,string>={};
+      for(let i=0;i<ids.length;i+=100){const {data,error}=await supabase.from('orders').select('id,order_number').in('id',ids.slice(i,i+100));if(error)throw error;data?.forEach(o=>{numbers[o.id]=o.order_number;});}
+      setOrderNumbers(numbers);setLoaded(true);
     }catch(e){setError(e instanceof Error?e.message:'تعذر التحميل');}
   };
   useEffect(()=>{void load();},[userId,manager]);
@@ -30,7 +35,7 @@ export function CreditPanel({userId, merchant=false, platform=false}:{userId:str
   const name=(id:string)=>{const p=profiles.find(p=>p.id===id);return p?.shop_name||p?.full_name||id;};
   let balance=0;
   const entries=ledger.filter(l=>l.user_id===selected);
-  const report:ReportDocument={title:`كشف حساب الآجل — ${manager?name(selected):'العميل'}`,subtitle:`${new Date().toLocaleDateString('ar-YE')} — العملة YER — السقف ${n(Number(account?.credit_limit||0))}`,headers:['التاريخ','الحركة','المرجع','دين YER','سداد / تسوية YER','الرصيد YER'],rows:entries.map(l=>{balance+=l.kind==='debt'?Number(l.amount):-Number(l.amount);return[new Date(l.created_at).toLocaleString('en-GB',{timeZone:'Asia/Aden'}),l.kind==='debt'?'فاتورة آجل':l.kind==='payment'?'سداد':'إلغاء دين',l.reference,l.kind==='debt'?Number(l.amount):0,l.kind==='debt'?0:Number(l.amount),balance];})};
+  const report:ReportDocument={title:`كشف حساب الآجل — ${manager?name(selected):'العميل'}`,subtitle:`${new Date().toLocaleDateString('ar-YE')} — العملة YER — السقف ${n(Number(account?.credit_limit||0))}`,headers:['التاريخ','الحركة','المرجع','دين YER','سداد / تسوية YER','الرصيد YER'],rows:entries.map(l=>{balance+=l.kind==='debt'?Number(l.amount):-Number(l.amount);return[new Date(l.created_at).toLocaleString('en-GB',{timeZone:'Asia/Aden'}),l.kind==='debt'?'فاتورة آجل':l.kind==='payment'?'سداد':'إلغاء دين',l.order_id?(orderNumbers[l.order_id]||l.reference):l.reference,l.kind==='debt'?Number(l.amount):0,l.kind==='debt'?0:Number(l.amount),balance];})};
   const action=async(kind:'request'|'limit'|'approve'|'reject'|'pay')=>{
     setBusy(true);setError('');
     try{

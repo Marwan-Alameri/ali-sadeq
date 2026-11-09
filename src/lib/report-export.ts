@@ -41,9 +41,10 @@ export async function createReportPDF(report: ReportDocument) {
   doc.setFontSize(9); doc.text(arabic(report.subtitle), width - 12, 24, { align: 'right' });
   const col = (width - 24) / report.headers.length;
   let y = 36;
+  doc.setFontSize(8);
   const line = (row: ReportCell[]) => {
     const wrapped = row.map(cell => doc.splitTextToSize(arabic(String(cell)), col - 4) as string[]);
-    const size = Math.max(...wrapped.map(x => x.length)) * 4.5 + 5;
+    const size = Math.max(...wrapped.map(x => x.length)) * 4 + 4;
     if (y + size > height - 16) { doc.addPage(); y = 18; }
     wrapped.forEach((text, i) => { const right = width - 12 - i * col; doc.rect(right - col, y - 4, col, size); doc.text(text, right - 2, y, { align: 'right' }); });
     y += size;
