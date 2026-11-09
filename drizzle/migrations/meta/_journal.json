@@ -36,6 +36,13 @@
       "when": 1794185586277,
       "tag": "0004_atomic_receipt_validation",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794185875369,
+      "tag": "0005_restrict_internal_financial_receipt_access",
+      "breakpoints": true
     }
   ]
 }
