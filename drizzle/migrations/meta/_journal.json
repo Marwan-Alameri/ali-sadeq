@@ -43,6 +43,13 @@
       "when": 1794185875369,
       "tag": "0005_restrict_internal_financial_receipt_access",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794186919805,
+      "tag": "0006_platform_administration",
+      "breakpoints": true
     }
   ]
 }
