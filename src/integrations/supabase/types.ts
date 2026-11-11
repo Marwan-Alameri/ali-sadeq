@@ -512,6 +512,10 @@ export type Database = {
         Args: { p_limit: number; p_user: string }
         Returns: undefined
       }
+      set_order_courier: {
+        Args: { p_name: string; p_order_id: string; p_phone: string }
+        Returns: undefined
+      }
       set_order_status: {
         Args: { p_order_id: string; p_status: string }
         Returns: undefined
