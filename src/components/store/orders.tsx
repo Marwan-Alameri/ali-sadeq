@@ -38,6 +38,7 @@ export function whatsappText(o) {
   (o.order_items || []).forEach((i, idx) => {
     t += `${idx + 1}. ${i.name} (${i.unit_title}) × ${i.quantity} = ${fmt(i.price_yer * i.quantity)} YER\n`;
   });
+  if (o.courier_name) t += `🛵 *المندوب:* ${o.courier_name} - ${o.courier_phone}\n`;
   t += `\n🚚 *التوصيل:* ${fmt(o.delivery_fee_yer)} YER\n`;
   t += `💰 *الإجمالي:* ${fmt(o.total_yer)} YER  |  ${fmt(o.total_sar)} SAR\n`;
   if (o.notes) t += `📝 *ملاحظات:* ${o.notes}\n`;
@@ -111,6 +112,29 @@ export function HasebPayBox({ order, onDone, admin = false }) {
   );
 }
 
+function CourierForm({ o, onChanged }) {
+  const [name, setName] = useState(o.courier_name || "");
+  const [phone, setPhone] = useState(o.courier_phone || "");
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    const { error } = await supabase.rpc("set_order_courier", { p_order_id: o.id, p_name: name, p_phone: phone.replace(/\s/g, "") });
+    setBusy(false);
+    if (error) return alert(error.message);
+    onChanged();
+  };
+  return (
+    <div className="bg-emerald-50 rounded-xl p-2 space-y-1">
+      <b>بيانات المندوب والتوصيل</b>
+      <div className="flex flex-wrap gap-2">
+        <input aria-label="اسم المندوب" placeholder="اسم المندوب" value={name} onChange={(e) => setName(e.target.value)} className="flex-1 min-w-28 rounded-md border border-input bg-background p-1.5" />
+        <input aria-label="رقم المندوب" placeholder="رقم المندوب" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="flex-1 min-w-28 rounded-md border border-input bg-background p-1.5" />
+        <Button size="sm" disabled={busy} onClick={save}>{busy ? "..." : "حفظ"}</Button>
+      </div>
+    </div>
+  );
+}
+
 function OrderCard({ o, admin, onChanged }) {
   const [open, setOpen] = useState(false);
   const [receiptURL, setReceiptURL] = useState("");
@@ -147,6 +171,9 @@ function OrderCard({ o, admin, onChanged }) {
           {o.notes && <li className="text-gray-500">ملاحظات: {o.notes}</li>}
         </ul>
       )}
+      {admin && ["confirmed","delivered"].includes(o.status) && <CourierForm o={o} onChanged={onChanged} />}
+      {!admin && o.courier_name && o.courier_phone && <div className="bg-emerald-50 rounded-xl p-2">المندوب: <b>{o.courier_name}</b> — <a className="font-bold underline" href={`tel:${o.courier_phone}`}>{o.courier_phone}</a></div>}
+      {!admin && ["confirmed"].includes(o.status) && !o.courier_name && <div className="text-muted-foreground">سيضيف المتجر اسم المندوب ورقمه قريباً.</div>}
       {!admin && o.status === "awaiting_payment" && <HasebPayBox order={o} onDone={onChanged} />}
       {receiptURL && <img src={receiptURL} alt="سند التحويل" className="w-full max-h-96 object-contain" />}
       {receiptError && <p className="text-destructive">{receiptError}</p>}

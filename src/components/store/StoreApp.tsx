@@ -626,6 +626,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
 
             {user?.isPlatformAdmin && <Button onClick={() => setActiveTab("finance")}>مالية المنصة</Button>}
             {user && <Button variant="secondary" onClick={() => setActiveTab("credit")}>حسابات الآجل</Button>}
+            {cartNotice && <div role="status" className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-[#0F2137] text-[#34D399] text-xs font-bold px-4 py-2 rounded-xl shadow-xl">{cartNotice} — اضغط السلة لإتمام الطلب</div>}
             {/* زر السلة العائم السريع */}
             <button
               onClick={() => setIsCartOpen(true)}
