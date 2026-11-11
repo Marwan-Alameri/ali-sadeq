@@ -78,6 +78,13 @@
       "when": 1794355852187,
       "tag": "0010_admin_courier_assignment",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1794360257380,
+      "tag": "0011_restricted_store_administrators",
+      "breakpoints": true
     }
   ]
 }

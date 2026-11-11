@@ -438,6 +438,32 @@ export type Database = {
           },
         ]
       }
+      store_administrators: {
+        Row: {
+          created_at: string
+          created_by: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_administrators_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           id: string
@@ -461,6 +487,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_manage_orders: { Args: never; Returns: boolean }
       commission_rate: {
         Args: { p_currency: string; p_method: string; p_total: number }
         Returns: number
@@ -483,6 +510,10 @@ export type Database = {
         Returns: boolean
       }
       is_platform_admin: { Args: never; Returns: boolean }
+      manage_store_administrator: {
+        Args: { p_enabled: boolean; p_user: string }
+        Returns: undefined
+      }
       place_order: {
         Args: {
           p_courier_name: string
