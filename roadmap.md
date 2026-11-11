@@ -16,6 +16,8 @@
 - [x] Google preparation: server-rendered real catalog, canonical, metadata, structured store data, router-derived sitemap and Google verification META token
 - [ ] Google verification and sitemap submission — blocked by user-deferred publishing; linked Google account currently has no verified property
 - [x] Three Arabic WhatsApp templates saved in admin panel (bot number 734370578)
-- [ ] Connect WhatsApp Business 734370578, submit templates, webhook bot — blocked on user completing the connection card
+- [x] Connect WhatsApp Business 734370578 and submit three Arabic templates — Meta returned PENDING for all three; order alerts configured for 736520627 without changing the public store contact
+- [ ] Meta approval of the three templates — awaiting Meta review
+- [ ] Implement and verify durable WhatsApp receiver, order notifications and scoped bot replies; activating the published receiver requires user authorization to deploy
 - [x] Cart delete, low-stock alert, SAR only when SAR selected, cart opens only on click, admin-entered courier
 - [ ] Official launch and approved domain — explicitly deferred by user
