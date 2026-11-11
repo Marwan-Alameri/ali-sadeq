@@ -15,5 +15,7 @@
 - [x] Earlier deep review returned no code findings; critical storage access corrected and closed after fresh database scan (two intentional informational catalog findings remain)
 - [x] Google preparation: server-rendered real catalog, canonical, metadata, structured store data, router-derived sitemap and Google verification META token
 - [ ] Google verification and sitemap submission — blocked by user-deferred publishing; linked Google account currently has no verified property
-- [ ] Official order-only WhatsApp bot — blocked on the new dedicated Business number and official connection; personal number must not be connected
+- [x] Three Arabic WhatsApp templates saved in admin panel (bot number 734370578)
+- [ ] Connect WhatsApp Business 734370578, submit templates, webhook bot — blocked on user completing the connection card
+- [x] Cart delete, low-stock alert, SAR only when SAR selected, cart opens only on click, admin-entered courier
 - [ ] Official launch and approved domain — explicitly deferred by user
