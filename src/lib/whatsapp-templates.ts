@@ -27,7 +27,7 @@ export const WA_TEMPLATES: WaTemplate[] = [
 
 export function fillTemplate(t: WaTemplate, values: string[]) {
   if (values.length !== t.variables.length) throw new Error("عدد المتغيرات لا يطابق القالب");
-  return t.body.replace(/\{\{(\d+)\}\}/g, (_, n) => values[Number(n) - 1]);
+  return t.body.replace(/\{\{(\d+)\}\}/g, (_, n) => values[Number(n) - 1] ?? "");
 }
 
 /** Meta Cloud API payload for sending an approved template. */
