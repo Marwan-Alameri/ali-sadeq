@@ -20,3 +20,5 @@
 - Public catalog data is loaded during SSR through a session-free publishable client; never substitute demo stock on network errors — why: crawlers and customers must see the same actual inventory.
 - Sitemap inclusion is explicit per route and derived from the router; omit generated-time lastmod — why: private workflows must stay out of search and dates must reflect actual content changes.
 - Merchant credit-limit proposals are stored separately from the approved ceiling; only platform review changes purchasing capacity — why: an already approved account must not bypass company credit review.
+- Limited administrators use a separate protected role and order-only RPC checks; owner-only functions manage invitations — why: hiding menus is not authorization.
+- WhatsApp deliveries and jobs are durable, transactionally processed and reconciled by provider ID; ambiguous sends are never retried blindly; bounded recovery runs on subsequent deliveries and order actions — why: callbacks race sends and network timeouts do not prove failure.

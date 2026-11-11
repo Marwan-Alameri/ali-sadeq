@@ -438,6 +438,32 @@ export type Database = {
           },
         ]
       }
+      store_administrators: {
+        Row: {
+          created_at: string
+          created_by: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_administrators_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           id: string
@@ -456,11 +482,170 @@ export type Database = {
         }
         Relationships: []
       }
+      whatsapp_account_state: {
+        Row: {
+          can_send: boolean
+          event: string
+          id: boolean
+          updated_at: string
+        }
+        Insert: {
+          can_send?: boolean
+          event: string
+          id?: boolean
+          updated_at?: string
+        }
+        Update: {
+          can_send?: boolean
+          event?: string
+          id?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      whatsapp_inbound_messages: {
+        Row: {
+          body: Json
+          id: string
+          media_id: string | null
+          received_at: string
+          sender: string
+        }
+        Insert: {
+          body: Json
+          id: string
+          media_id?: string | null
+          received_at?: string
+          sender: string
+        }
+        Update: {
+          body?: Json
+          id?: string
+          media_id?: string | null
+          received_at?: string
+          sender?: string
+        }
+        Relationships: []
+      }
+      whatsapp_jobs: {
+        Row: {
+          attempts: number
+          created_at: string
+          dedupe_key: string
+          delivered_at: string | null
+          error: Json | null
+          id: string
+          next_attempt_at: string
+          order_id: string | null
+          payload: Json
+          provider_id: string | null
+          read_at: string | null
+          recipient: string
+          sent_at: string | null
+          state: string
+        }
+        Insert: {
+          attempts?: number
+          created_at?: string
+          dedupe_key: string
+          delivered_at?: string | null
+          error?: Json | null
+          id?: string
+          next_attempt_at?: string
+          order_id?: string | null
+          payload: Json
+          provider_id?: string | null
+          read_at?: string | null
+          recipient: string
+          sent_at?: string | null
+          state?: string
+        }
+        Update: {
+          attempts?: number
+          created_at?: string
+          dedupe_key?: string
+          delivered_at?: string | null
+          error?: Json | null
+          id?: string
+          next_attempt_at?: string
+          order_id?: string | null
+          payload?: Json
+          provider_id?: string | null
+          read_at?: string | null
+          recipient?: string
+          sent_at?: string | null
+          state?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_jobs_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_status_events: {
+        Row: {
+          delivery_id: string
+          errors: Json | null
+          provider_id: string
+          provider_time: string
+          status: string
+        }
+        Insert: {
+          delivery_id: string
+          errors?: Json | null
+          provider_id: string
+          provider_time: string
+          status: string
+        }
+        Update: {
+          delivery_id?: string
+          errors?: Json | null
+          provider_id?: string
+          provider_time?: string
+          status?: string
+        }
+        Relationships: []
+      }
+      whatsapp_webhook_events: {
+        Row: {
+          delivery_id: string
+          event: string
+          next_attempt_at: string
+          payload: Json
+          processed_at: string | null
+          processing_error: string | null
+          received_at: string
+        }
+        Insert: {
+          delivery_id: string
+          event: string
+          next_attempt_at?: string
+          payload: Json
+          processed_at?: string | null
+          processing_error?: string | null
+          received_at?: string
+        }
+        Update: {
+          delivery_id?: string
+          event?: string
+          next_attempt_at?: string
+          payload?: Json
+          processed_at?: string | null
+          processing_error?: string | null
+          received_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      can_manage_orders: { Args: never; Returns: boolean }
       commission_rate: {
         Args: { p_currency: string; p_method: string; p_total: number }
         Returns: number
@@ -483,6 +668,10 @@ export type Database = {
         Returns: boolean
       }
       is_platform_admin: { Args: never; Returns: boolean }
+      manage_store_administrator: {
+        Args: { p_enabled: boolean; p_user: string }
+        Returns: undefined
+      }
       place_order: {
         Args: {
           p_courier_name: string
@@ -524,6 +713,41 @@ export type Database = {
         Args: { p_order_id: string; p_ref: string }
         Returns: undefined
       }
+      whatsapp_claim_job: {
+        Args: { p_id: string }
+        Returns: {
+          attempts: number
+          created_at: string
+          dedupe_key: string
+          delivered_at: string | null
+          error: Json | null
+          id: string
+          next_attempt_at: string
+          order_id: string | null
+          payload: Json
+          provider_id: string | null
+          read_at: string | null
+          recipient: string
+          sent_at: string | null
+          state: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "whatsapp_jobs"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      whatsapp_digits: { Args: { p: string }; Returns: string }
+      whatsapp_finish_job: {
+        Args: { p_id: string; p_provider: string }
+        Returns: undefined
+      }
+      whatsapp_process_delivery: {
+        Args: { p_delivery: string }
+        Returns: undefined
+      }
+      whatsapp_reconcile: { Args: { p_id: string }; Returns: undefined }
     }
     Enums: {
       app_role: "admin" | "credit" | "customer"

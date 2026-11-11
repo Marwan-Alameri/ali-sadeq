@@ -1,4 +1,7 @@
 # Roadmap
+- [ ] Activate signed durable WhatsApp receiver, order-code-only replies and notifications to 736520627
+- [ ] Full owner administration and restricted dashboard/store/orders administrators
+- [ ] Complete regression/security checks, publish current store and verify Google property/sitemap
 - [x] Close direct public product-image storage access; server signs catalog-referenced images; fresh scan has no critical finding and existing storefront sugar image remains visible
 - [x] Phase 1: port design + move catalog to database
 - [x] Phase 2: protected login (admin / credit / customer) — admin role granted to msadq2130@gmail.com

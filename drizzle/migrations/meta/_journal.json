@@ -78,6 +78,27 @@
       "when": 1794355852187,
       "tag": "0010_admin_courier_assignment",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1794360257380,
+      "tag": "0011_restricted_store_administrators",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1794360297336,
+      "tag": "0012_whatsapp_durable_inbox_and_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1794360477922,
+      "tag": "0013_tighten_auth_trigger_execute",
+      "breakpoints": true
     }
   ]
 }
