@@ -85,6 +85,13 @@
       "when": 1794360257380,
       "tag": "0011_restricted_store_administrators",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1794360297336,
+      "tag": "0012_whatsapp_durable_inbox_and_jobs",
+      "breakpoints": true
     }
   ]
 }
