@@ -71,6 +71,13 @@
       "when": 1794191419587,
       "tag": "0009_restrict_product_image_downloads",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1794355852187,
+      "tag": "0010_admin_courier_assignment",
+      "breakpoints": true
     }
   ]
 }
