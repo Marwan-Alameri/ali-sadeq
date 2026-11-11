@@ -39,6 +39,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import WhatsAppTemplatesPanel from "@/components/store/WhatsAppTemplatesPanel";
 import { pricedTotal, canUseSAR, stockNeeded } from "@/lib/store-rules";
 import { uploadImage } from "@/lib/store-media";
 import { getPublicCatalog } from "@/lib/catalog.functions";
@@ -242,6 +243,10 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
 
   // حالات السلة والدفع والطلب
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [cartNotice, setCartNotice] = useState("");
+  useEffect(() => { if (!cartNotice) return; const t = setTimeout(() => setCartNotice(""), 1800); return () => clearTimeout(t); }, [cartNotice]);
+  const [lowStockLimit, setLowStockLimit] = useState(10);
+  useEffect(() => { const v = Number(localStorage.getItem("lowStockLimit")); if (v > 0) setLowStockLimit(v); }, []);
   const [paymentMethod, setPaymentMethod] = useState("haseb"); // 'haseb' | 'transfer' | 'credit'
   const [deliveryZone, setDeliveryZone] = useState("free"); // 'free' (قريب من سوق ديلوكس) or 'half' (بقية أحياء تعز)
   const [selectedNeighborhood, setSelectedNeighborhood] = useState("شارع جمال");
@@ -399,7 +404,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
         ];
       }
     });
-    setIsCartOpen(true);
+    setCartNotice(`أُضيف ${product.name} إلى السلة`);
   };
 
   const updateCartQty = (id, isHalf, delta) => {
@@ -1144,6 +1149,19 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
               </form>
             </div>
 
+            <div role="alert" className="bg-amber-50 p-4 rounded-3xl border border-amber-300 space-y-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-extrabold text-sm text-amber-900">تنبيه المخزون المنخفض</h3>
+                <label className="flex items-center gap-2">حد التنبيه (كرتون):
+                  <input type="number" min={1} value={lowStockLimit} onChange={(e) => { const v = Math.max(1, Number(e.target.value) || 1); setLowStockLimit(v); localStorage.setItem("lowStockLimit", String(v)); }} className="w-20 p-1 rounded-lg border border-amber-300 bg-white" />
+                </label>
+              </div>
+              {products.filter((p) => p.stockCartons < lowStockLimit).length === 0 ? <p className="text-amber-800">لا توجد منتجات تحت الحد المحدد.</p> :
+                <ul className="grid sm:grid-cols-2 gap-1">{products.filter((p) => p.stockCartons < lowStockLimit).sort((a, b) => a.stockCartons - b.stockCartons).map((p) => <li key={p.id} className="flex justify-between bg-white rounded-lg px-2 py-1 border border-amber-200"><span className="font-bold">{p.name}</span><span className={p.stockCartons === 0 ? "text-red-600 font-black" : "text-amber-800 font-black"}>{p.stockCartons === 0 ? "نفد" : `متبقي ${p.stockCartons}`}</span></li>)}</ul>}
+            </div>
+
+            <WhatsAppTemplatesPanel />
+
             <CreditPanel userId={user.id} merchant platform={user.isPlatformAdmin} />
 
             {/* جدول إدارة كامل المنتجات بالمخزن */}
@@ -1256,7 +1274,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                           <div>
                             <h4 className="font-bold text-xs text-[#0F2137]">{item.name}</h4>
                             <span className="text-[11px] text-gray-500 block">
-                              {item.unitTitle} ({currency === "YER" ? `${fmt(item.priceYER * pricingYER.factor)} YER` : `${fmt(item.priceSAR * pricingSAR.factor)} SAR`})
+                              {item.unitTitle} ({!(currency === "SAR" && canUseSAR(user?.role)) ? `${fmt(item.priceYER * pricingYER.factor)} YER` : `${fmt(item.priceSAR * pricingSAR.factor)} SAR`})
                             </span>
                           </div>
                         </div>
@@ -1275,6 +1293,9 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                             className="text-gray-600 hover:text-emerald-600 font-bold px-1"
                           >
                             +
+                          </button>
+                          <button aria-label={`حذف ${item.name} من السلة`} title="حذف" onClick={() => setCart((prev) => prev.filter((i) => !(i.id === item.id && i.isHalf === item.isHalf)))} className="text-red-500 hover:text-red-700 px-1">
+                            <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
                       </div>
@@ -1400,7 +1421,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                     <span>الإجمالي بالريال اليمني:</span>
                     <span className="text-base text-emerald-700">{totalYER.toLocaleString()} YER</span>
                   </div>
-                  {user?.role === "admin" && <div className="flex justify-between font-bold text-gray-600">
+                  {currency === "SAR" && canUseSAR(user?.role) && <div className="flex justify-between font-bold text-gray-600">
                     <span>الإجمالي بالريال السعودي:</span>
                     <span className="text-sm text-blue-700">{fmt(totalSAR)} SAR</span>
                   </div>}
@@ -1475,7 +1496,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                   <span>المبلغ الإجمالي (ريال يمني):</span>
                   <span className="text-emerald-700 font-black">{fmt(completedOrder.total_yer)} YER</span>
                 </div>
-                {user?.role === "admin" && <div className="flex justify-between font-bold text-gray-600">
+                {currency === "SAR" && canUseSAR(user?.role) && <div className="flex justify-between font-bold text-gray-600">
                   <span>المبلغ الإجمالي (ريال سعودي):</span>
                   <span className="text-blue-700 font-black">{fmt(completedOrder.total_sar)} SAR</span>
                 </div>}
