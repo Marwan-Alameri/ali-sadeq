@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useServerFn } from "@tanstack/react-start";
 import { validateReceipt } from "@/lib/receipts.functions";
+import { wakeOrderWhatsApp } from "@/lib/administration.functions";
 import { uploadImage } from "@/lib/store-media";
 import { supabase } from "@/integrations/supabase/client";
 import { FileText, MessageSquare, RefreshCw, CreditCard } from "lucide-react";
@@ -83,6 +84,7 @@ export function HasebPayBox({ order, onDone, admin = false }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const inspect = useServerFn(validateReceipt);
+  const wake = useServerFn(wakeOrderWhatsApp);
   const submit = async () => {
     if (busy) return;
     setErr(""); setBusy(true);
@@ -93,6 +95,7 @@ export function HasebPayBox({ order, onDone, admin = false }) {
       const path = await uploadImage(file, "payment-receipts", `${order.user_id}/${order.id}`);
       const result = await inspect({ data: { orderId:order.id,path,reference } });
       if (result.error) throw new Error(result.error);
+      void wake({ data: { id: order.id } }).catch(() => {});
       const fresh = await fetchOrder(order.id);
       if (fresh) onDone?.(fresh);
     } catch (error) { setErr(error.message || "تعذر إرسال السند."); }
@@ -113,6 +116,7 @@ export function HasebPayBox({ order, onDone, admin = false }) {
 }
 
 function CourierForm({ o, onChanged }) {
+  const wake = useServerFn(wakeOrderWhatsApp);
   const [name, setName] = useState(o.courier_name || "");
   const [phone, setPhone] = useState(o.courier_phone || "");
   const [busy, setBusy] = useState(false);
@@ -121,6 +125,7 @@ function CourierForm({ o, onChanged }) {
     const { error } = await supabase.rpc("set_order_courier", { p_order_id: o.id, p_name: name, p_phone: phone.replace(/\s/g, "") });
     setBusy(false);
     if (error) return alert(error.message);
+    void wake({ data: { id: o.id } }).catch(() => {});
     onChanged();
   };
   return (
@@ -136,6 +141,7 @@ function CourierForm({ o, onChanged }) {
 }
 
 function OrderCard({ o, admin, onChanged }) {
+  const wake = useServerFn(wakeOrderWhatsApp);
   const [open, setOpen] = useState(false);
   const [receiptURL, setReceiptURL] = useState("");
   const [receiptError, setReceiptError] = useState("");
@@ -151,6 +157,7 @@ function OrderCard({ o, admin, onChanged }) {
     if (s === "cancelled" && !confirm("إلغاء الطلب وإرجاع الكمية للمخزون؟")) return;
     const { error } = await supabase.rpc("set_order_status", { p_order_id: o.id, p_status: s });
     if (error) return alert(error.message);
+    void wake({ data: { id: o.id } }).catch(() => {});
     onChanged();
   };
   return (

@@ -40,6 +40,9 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import WhatsAppTemplatesPanel from "@/components/store/WhatsAppTemplatesPanel";
+import AdministratorsPanel from "@/components/store/AdministratorsPanel";
+import { useServerFn } from "@tanstack/react-start";
+import { wakeOrderWhatsApp } from "@/lib/administration.functions";
 import { pricedTotal, canUseSAR, stockNeeded } from "@/lib/store-rules";
 import { uploadImage } from "@/lib/store-media";
 import { getPublicCatalog } from "@/lib/catalog.functions";
@@ -222,6 +225,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
   const [customerPhone, setCustomerPhone] = useState("");
   const [placing, setPlacing] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
+  const wakeWhatsApp = useServerFn(wakeOrderWhatsApp);
   // تحميل المنتجات من قاعدة البيانات
   useEffect(() => {
     let active = true;
@@ -301,13 +305,14 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
 
   const loadUser = async (authUser) => {
     if (!authUser) { setUser(null); return; }
-    const [{ data: roles }, { data: profile }, { data: platformRole }] = await Promise.all([
+    const [{ data: roles }, { data: profile }, { data: platformRole }, { data: limitedRole }] = await Promise.all([
       supabase.from("user_roles").select("role").eq("user_id", authUser.id),
       supabase.from("profiles").select("full_name, shop_name").eq("id", authUser.id).maybeSingle(),
       supabase.rpc("is_platform_admin"),
+      supabase.from("store_administrators").select("user_id").eq("user_id", authUser.id).maybeSingle(),
     ]);
     const list = (roles || []).map((r) => r.role);
-    const role = list.includes("admin") ? "admin" : list.includes("credit") ? "credit" : "guest";
+    const role = list.includes("admin") || platformRole === true || limitedRole ? "admin" : list.includes("credit") ? "credit" : "guest";
     setUser({
       id: authUser.id,
       email: authUser.email,
@@ -315,6 +320,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
       name: profile?.shop_name || profile?.full_name || authUser.email?.split("@")[0] || "عميل المتجر",
       isApprovedCredit: list.includes("credit"),
       isPlatformAdmin: platformRole === true,
+      isLimitedAdmin: !!limitedRole && platformRole !== true && !list.includes("admin"),
     });
   };
 
@@ -463,6 +469,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
     });
     if (error) { setPlacing(false); setCheckoutError(error.message || "تعذر إرسال الطلب، حاول مرة أخرى."); return; }
     const order = await fetchOrder(data.id);
+    void wakeWhatsApp({ data: { id: data.id } }).catch(() => {});
     setPlacing(false);
     if (!order) { setCart([]); setReloadKey(k => k + 1); setCheckoutError("حُفظ الطلب؛ تابع تفاصيله من طلباتي."); return; }
     setCompletedOrder({ ...order, courier: { ...courier, name: order.courier_name, phone: order.courier_phone } });
@@ -475,7 +482,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
   // --- لوحة التحكم: إضافة وتعديل منتج ---
   const handleSaveProduct = async (e) => {
     e.preventDefault();
-    if (user?.role !== "admin" || productBusy) return;
+    if (user?.role !== "admin" || user?.isLimitedAdmin || productBusy) return;
     setProductMessage(""); setProductBusy(true);
     let uploaded = "";
     try {
@@ -501,7 +508,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
     setNewProd({ name:p.name,category:p.category,unitType:p.unitType,priceYER:p.priceYER,priceSAR:p.priceSAR,stockCartons:p.stockCartons,expiryDate:p.expiryDate,imageUrl:p.imageSource || p.imageUrl });
   };
   const handleDeleteProduct = async (id) => {
-    if (user?.role !== "admin" || productBusy || !confirm("هل تريد حذف المنتج نهائياً؟ الفواتير السابقة ستبقى محفوظة.")) return;
+    if (user?.role !== "admin" || user?.isLimitedAdmin || productBusy || !confirm("هل تريد حذف المنتج نهائياً؟ الفواتير السابقة ستبقى محفوظة.")) return;
     setProductBusy(true);
     try {
       const { data, error } = await supabase.from("products").delete().eq("id",id).select("id").single();
@@ -625,7 +632,8 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
             )}
 
             {user?.isPlatformAdmin && <Button onClick={() => setActiveTab("finance")}>مالية المنصة</Button>}
-            {user && <Button variant="secondary" onClick={() => setActiveTab("credit")}>حسابات الآجل</Button>}
+            {user?.isPlatformAdmin && <Button onClick={() => setActiveTab("users")}>المستخدمون</Button>}
+            {user && !user.isLimitedAdmin && <Button variant="secondary" onClick={() => setActiveTab("credit")}>حسابات الآجل</Button>}
             {cartNotice && <div role="status" className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-[#0F2137] text-[#34D399] text-xs font-bold px-4 py-2 rounded-xl shadow-xl">{cartNotice} — اضغط السلة لإتمام الطلب</div>}
             {/* زر السلة العائم السريع */}
             <button
@@ -646,15 +654,17 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
 
       {/* ================= MAIN CONTENT AREA ================= */}
       <main className="max-w-7xl mx-auto px-4 py-6">
-        {activeTab === "finance" && user?.isPlatformAdmin ? (
+        {activeTab === "users" && user?.isPlatformAdmin ? (
+          <AdministratorsPanel />
+        ) : activeTab === "finance" && user?.isPlatformAdmin ? (
           <FinancePanel />
-        ) : activeTab === "credit" && user ? (
+        ) : activeTab === "credit" && user && !user.isLimitedAdmin ? (
           <CreditPanel userId={user.id} merchant={user.role === "admin"} platform={user.isPlatformAdmin} />
         ) : activeTab === "orders" && user?.role === "admin" ? (
           <OrdersPanel admin userId={user.id} />
         ) : activeTab === "myorders" && user ? (
           <OrdersPanel userId={user.id} />
-        ) : activeTab === "store" || activeTab === "orders" || activeTab === "myorders" ? (
+        ) : activeTab !== "admin" || user?.role !== "admin" ? (
           <>
             {/* HERO HERO SECTION / بنر الترحيب والعروض */}
             <div className="relative rounded-3xl bg-gradient-to-r from-[#0F2137] via-[#1A365D] to-[#0F2137] text-white p-6 md:p-10 mb-8 shadow-2xl border border-[#34D399]/30 overflow-hidden">
@@ -934,7 +944,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                 </div>
               </div>
 
-              <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex items-center gap-4">
+              {!user.isLimitedAdmin && <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex items-center gap-4">
                 <div className="w-12 h-12 rounded-xl bg-purple-100 text-purple-800 flex items-center justify-center font-bold">
                   <Users className="w-6 h-6" />
                 </div>
@@ -944,7 +954,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                     {approvedUsers.filter((u) => u.approved).length} عميل
                   </h3>
                 </div>
-              </div>
+              </div>}
             </div>
 
             {/* قسم التحليلات الذكية (المنتجات الأكثر طلباً والمنتجات الراكدة) */}
@@ -1016,7 +1026,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
             </div>
 
             {/* نموذج إضافة / تعديل منتج في المخزون */}
-            <div className="bg-white p-6 rounded-3xl border border-gray-200 shadow-sm space-y-4">
+            {!user.isLimitedAdmin && <div className="bg-white p-6 rounded-3xl border border-gray-200 shadow-sm space-y-4">
               <h3 className="font-extrabold text-base text-[#0F2137] flex items-center gap-2 border-b pb-3">
                 <Plus className="w-5 h-5 text-[#34D399]" />
                 {editingProductId ? "تعديل بيانات المنتج والمخزون" : "إضافة منتج جديد لمخزون المتجر"}
@@ -1148,7 +1158,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                   </Button>
                 </div>
               </form>
-            </div>
+            </div>}
 
             <div role="alert" className="bg-amber-50 p-4 rounded-3xl border border-amber-300 space-y-2 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1161,9 +1171,9 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                 <ul className="grid sm:grid-cols-2 gap-1">{products.filter((p) => p.stockCartons < lowStockLimit).sort((a, b) => a.stockCartons - b.stockCartons).map((p) => <li key={p.id} className="flex justify-between bg-white rounded-lg px-2 py-1 border border-amber-200"><span className="font-bold">{p.name}</span><span className={p.stockCartons === 0 ? "text-red-600 font-black" : "text-amber-800 font-black"}>{p.stockCartons === 0 ? "نفد" : `متبقي ${p.stockCartons}`}</span></li>)}</ul>}
             </div>
 
-            <WhatsAppTemplatesPanel />
+            {user.isPlatformAdmin && <WhatsAppTemplatesPanel />}
 
-            <CreditPanel userId={user.id} merchant platform={user.isPlatformAdmin} />
+            {!user.isLimitedAdmin && <CreditPanel userId={user.id} merchant platform={user.isPlatformAdmin} />}
 
             {/* جدول إدارة كامل المنتجات بالمخزن */}
             <div className="bg-white p-6 rounded-3xl border border-gray-200 shadow-sm space-y-4">
@@ -1212,7 +1222,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                         </td>
                         <td className="p-3 font-semibold">{p.salesCount}</td>
                         <td className="p-3 text-center space-x-1 space-x-reverse">
-                          <button
+                          {!user.isLimitedAdmin && <><button
                             onClick={() => handleEditClick(p)}
                             className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg"
                             title="تعديل"
@@ -1225,7 +1235,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                             title="حذف"
                           >
                             <Trash2 className="w-4 h-4" />
-                          </button>
+                          </button></>}
                         </td>
                       </tr>
                     ))}

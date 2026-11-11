@@ -1,9 +1,9 @@
 import { WA_TEMPLATES, templatePayload } from './whatsapp-templates';
 
-export async function runWhatsAppWork() {
+export async function runWhatsAppWork(maxJobs = 1) {
   const { supabaseAdmin: db } = await import('@/integrations/supabase/client.server');
   const checked = <T>(result: { data: T; error: { message: string } | null }) => { if (result.error) throw new Error(result.error.message); return result.data; };
-  const events = checked(await db.from('whatsapp_webhook_events').select('delivery_id').is('processed_at', null).lte('next_attempt_at', new Date().toISOString()).order('next_attempt_at').limit(10));
+  const events = checked(await db.from('whatsapp_webhook_events').select('delivery_id').is('processed_at', null).lte('next_attempt_at', new Date().toISOString()).order('next_attempt_at').limit(3));
   for (const event of events ?? []) {
     const { error } = await db.rpc('whatsapp_process_delivery', { p_delivery: event.delivery_id });
     if (error) checked(await db.from('whatsapp_webhook_events').update({ processing_error: error.message, next_attempt_at: new Date(Date.now() + 60_000).toISOString() }).eq('delivery_id', event.delivery_id));
@@ -13,7 +13,7 @@ export async function runWhatsAppWork() {
   const account = checked(await db.from('whatsapp_account_state').select('can_send').eq('id', true).maybeSingle());
   if (account?.can_send === false) return;
   const headers = { Authorization: `Bearer ${appKey}`, 'X-Connection-Api-Key': key, 'Content-Type': 'application/json' };
-  const pending = checked(await db.from('whatsapp_jobs').select('*').in('state', ['pending','retry']).lte('next_attempt_at', new Date().toISOString()).order('next_attempt_at').limit(6));
+  const pending = checked(await db.from('whatsapp_jobs').select('*').in('state', ['pending','retry']).lte('next_attempt_at', new Date().toISOString()).order('next_attempt_at').limit(maxJobs));
   if (!pending?.length) return;
   let approved: string[] = [];
   if (pending.some(j => !('text' in (j.payload as object)))) {
