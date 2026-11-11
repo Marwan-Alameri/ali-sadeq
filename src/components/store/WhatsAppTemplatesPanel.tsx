@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { WA_TEMPLATES, BOT_NUMBER, fillTemplate } from "@/lib/whatsapp-templates";
+import { WA_TEMPLATES, BOT_NUMBER, MERCHANT_NUMBER, fillTemplate } from "@/lib/whatsapp-templates";
 
 export default function WhatsAppTemplatesPanel() {
   const [copied, setCopied] = useState("");
@@ -10,6 +10,7 @@ export default function WhatsAppTemplatesPanel() {
         <h3 className="font-extrabold text-base">قوالب بوت واتساب</h3>
         <span className="text-muted-foreground">رقم البوت: +{BOT_NUMBER} — بانتظار الربط واعتماد Meta</span>
       </div>
+      <p className="text-muted-foreground">وجهة إشعارات الطلبات: +{MERCHANT_NUMBER}</p>
       {WA_TEMPLATES.map((t) => (
         <article key={t.name} className="border border-border rounded-2xl p-3 space-y-2">
           <div className="flex justify-between gap-2"><b>{t.title}</b><code className="text-muted-foreground">{t.name}</code></div>
