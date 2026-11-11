@@ -1,7 +1,9 @@
 # Roadmap
-- [ ] Activate signed durable WhatsApp receiver, order-code-only replies and notifications to 736520627
-- [ ] Full owner administration and restricted dashboard/store/orders administrators
-- [ ] Complete regression/security checks, publish current store and verify Google property/sitemap
+- [x] Signed durable WhatsApp receiver and phone-matched order-code replies; synthetic signed callback persisted and Meta accepted test reply to 736520627 (recipient delivery not yet verified)
+- [x] Full owner administration and restricted dashboard/store/orders administrators; owner table verified; limited-account end-to-end check outstanding
+- [x] 45 regression tests, fresh scan has only two informational catalog findings, dependencies clean; publishing requested, live root/Google tag/sitemap verified; Google ownership and sitemap submission succeeded
+- [ ] Select this project under WhatsApp Incoming messages and verify a real provider callback at the deployed receiver — destination unavailable to tools; user must check selection
+- [ ] Verify limited-admin login with a designated account and real inbound phone reply; current bot test used a signed synthetic message
 - [x] Close direct public product-image storage access; server signs catalog-referenced images; fresh scan has no critical finding and existing storefront sugar image remains visible
 - [x] Phase 1: port design + move catalog to database
 - [x] Phase 2: protected login (admin / credit / customer) — admin role granted to msadq2130@gmail.com
@@ -17,10 +19,12 @@
 - [x] Security corrections: proposed credit ceiling separate from approved ceiling; platform-only ceiling changes; restrict product-image reads to referenced catalog files; remove invented courier assignment; patched vulnerable dependencies
 - [x] Earlier deep review returned no code findings; critical storage access corrected and closed after fresh database scan (two intentional informational catalog findings remain)
 - [x] Google preparation: server-rendered real catalog, canonical, metadata, structured store data, router-derived sitemap and Google verification META token
-- [ ] Google verification and sitemap submission — blocked by user-deferred publishing; linked Google account currently has no verified property
+- [x] Google verification and sitemap submission — exact root property returned siteOwner and sitemap submission succeeded; search result appearance remains Google's decision
 - [x] Three Arabic WhatsApp templates saved in admin panel (bot number 734370578)
 - [x] Connect WhatsApp Business 734370578 and submit three Arabic templates — Meta returned PENDING for all three; order alerts configured for 736520627 without changing the public store contact
 - [ ] Meta approval of the three templates — awaiting Meta review
-- [ ] Implement and verify durable WhatsApp receiver, order notifications and scoped bot replies; activating the published receiver requires user authorization to deploy
+- [x] Implement durable inbox, transactional message processing, status history reconciliation, protected order notifications and scoped replies; recovery runs on subsequent deliveries/order actions or owner processing button
+- [ ] Confirm actual outbound delivery callbacks and real incoming routing; pending templates defer proactive notifications; quiet periods defer recovery until new traffic or owner processing
 - [x] Cart delete, low-stock alert, SAR only when SAR selected, cart opens only on click, admin-entered courier
-- [ ] Official launch and approved domain — explicitly deferred by user
+- [x] Publishing on existing Lovable URL authorized and requested; published root reachable
+- [ ] Approved custom domain — no domain supplied
