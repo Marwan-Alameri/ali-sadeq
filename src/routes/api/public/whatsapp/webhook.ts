@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { verifyWebhookRequest } from '@lovable.dev/webhooks-js';
 
 export const Route = createFileRoute('/api/public/whatsapp/webhook')({
+  staticData: { sitemap: false },
   server: { handlers: { POST: async ({ request }) => {
     const secret = process.env['WHATSAPP_API_KEY'];
     if (!secret) return new Response('Unavailable', { status: 503 });
