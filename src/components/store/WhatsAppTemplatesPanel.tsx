@@ -8,7 +8,7 @@ export default function WhatsAppTemplatesPanel() {
     <section className="bg-card p-6 rounded-3xl border border-border shadow-sm space-y-3 text-xs">
       <div className="flex flex-wrap justify-between gap-2">
         <h3 className="font-extrabold text-base">قوالب بوت واتساب</h3>
-        <span className="text-muted-foreground">رقم البوت: +{BOT_NUMBER} — بانتظار الربط واعتماد Meta</span>
+        <span className="text-muted-foreground">رقم البوت: +{BOT_NUMBER} — تم الربط؛ القوالب مقدّمة لمراجعة Meta، والبوت غير مفعّل بعد</span>
       </div>
       <p className="text-muted-foreground">وجهة إشعارات الطلبات: +{MERCHANT_NUMBER}</p>
       {WA_TEMPLATES.map((t) => (
