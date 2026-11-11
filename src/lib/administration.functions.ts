@@ -9,8 +9,10 @@ export const listAdministrators = createServerFn({ method: 'POST' }).middleware(
   const users = await db.auth.admin.listUsers({ perPage: 1000 });
   if (users.error) throw new Error(users.error.message);
   const roles = await db.from('store_administrators').select('user_id');
+  const owners = await db.from('platform_admins').select('user_id');
   if (roles.error) throw new Error(roles.error.message);
-  return users.data.users.map(u => ({ id: u.id, email: u.email ?? '', limited: roles.data.some(r => r.user_id === u.id) }));
+  if (owners.error) throw new Error(owners.error.message);
+  return users.data.users.map(u => ({ id: u.id, email: u.email ?? '', limited: roles.data.some(r => r.user_id === u.id), full: owners.data.some(r => r.user_id === u.id) }));
 });
 
 export const inviteAdministrator = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ email: z.email() })).handler(async ({ context, data }) => {
