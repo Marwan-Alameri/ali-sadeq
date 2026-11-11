@@ -1,6 +1,6 @@
 // Arabic WhatsApp Business templates, ready to submit to Meta once the business number is connected.
 export const BOT_NUMBER = "967734370578";
-export const MERCHANT_NUMBER = "967770414539";
+export const MERCHANT_NUMBER = "967736520627";
 
 export type WaTemplate = { name: string; title: string; category: "UTILITY"; language: "ar"; body: string; variables: string[]; example: string[] };
 
