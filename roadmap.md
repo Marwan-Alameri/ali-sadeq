@@ -1,4 +1,5 @@
 # Roadmap
+- [x] First-visit purchase and Haseb receipt instructions, with browser-local acknowledgement and existing account entry.
 - [x] Signed durable WhatsApp receiver and phone-matched order-code replies; synthetic signed callback persisted and Meta accepted test reply to 736520627 (recipient delivery not yet verified)
 - [x] Full owner administration and restricted dashboard/store/orders administrators; owner table verified; limited-account end-to-end check outstanding
 - [x] 45 regression tests, fresh scan has only two informational catalog findings, dependencies clean; publishing requested, live root/Google tag/sitemap verified; Google ownership and sitemap submission succeeded

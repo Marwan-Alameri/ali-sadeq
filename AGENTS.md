@@ -23,3 +23,4 @@
 - Limited administrators use a separate protected role and order-only RPC checks; owner-only functions manage invitations — why: hiding menus is not authorization.
 - WhatsApp deliveries and jobs are durable, transactionally processed and reconciled by provider ID; ambiguous sends are never retried blindly; bounded recovery runs on subsequent deliveries and order actions — why: callbacks race sends and network timeouts do not prove failure.
 - Store-wide operational settings (Haseb point, SAR rate, SAR-driven pricing) live in the single-row `store_settings` table, written only through owner/admin RPCs — why: payment display, receipt screening and bot messages must read one source of truth.
+- Keep first-visit purchase guidance in a standalone dialog with browser-local acknowledgement read after hydration — why: onboarding must not change payment rules or block SSR catalog rendering.

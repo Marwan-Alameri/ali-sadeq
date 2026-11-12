@@ -51,6 +51,7 @@ import { FinancePanel } from "./FinancePanel";
 import { CreditPanel } from "./CreditPanel";
 import { OrdersPanel, HasebPayBox, fetchOrder, openWhatsApp, printInvoice, fmt, sarView } from "./orders";
 import { StoreSettingsPanel, useStoreSettings } from "./StoreSettingsPanel";
+import FirstVisitGuide from "./FirstVisitGuide";
 import storeLogo from "@/assets/store-logo.jpg.asset.json";
 import taksibLogo from "@/assets/taksib-logo.png.asset.json";
 const TAKSIB_WA = "967734370578";
@@ -532,6 +533,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F2137] font-sans dir-rtl" dir="rtl">
+      <FirstVisitGuide onSignIn={() => setLoginModalOpen(true)} />
       {/* ================= HEADER / شريط العناوين والتنقل ================= */}
       <header className="sticky top-0 z-40 bg-[#0F2137] text-white shadow-xl border-b border-[#34D399]/20">
         {/* الشريط العلوي للمعلومات والعملة */}
