@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Route new bot merchant notifications to 770414539; database function verified and seven template tests passed; bot number/customer recipients preserved, no pending old-recipient merchant jobs.
 - [x] First-visit purchase and Haseb receipt instructions, with browser-local acknowledgement and existing account entry.
 - [x] Signed durable WhatsApp receiver and phone-matched order-code replies; synthetic signed callback persisted and Meta accepted test reply to 736520627 (recipient delivery not yet verified)
 - [x] Full owner administration and restricted dashboard/store/orders administrators; owner table verified; limited-account end-to-end check outstanding

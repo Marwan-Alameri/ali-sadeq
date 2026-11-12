@@ -6,6 +6,6 @@ describe('WhatsApp templates', () => {
   it('rejects wrong variable count', () => expect(() => fillTemplate(WA_TEMPLATES[0]!, ['a'])).toThrow());
   it('invoice includes Haseb number when filled', () => expect(fillTemplate(WA_TEMPLATES[0]!, WA_TEMPLATES[0]!.example)).toContain('1744368'));
   it('bot number is the new business number', () => expect(BOT_NUMBER).toBe('967734370578'));
-  it('order alerts go to the operator number', () => expect(MERCHANT_NUMBER).toBe('967736520627'));
+  it('order alerts go to the merchant number', () => expect(MERCHANT_NUMBER).toBe('967770414539'));
   it('payload positional params', () => expect(templatePayload(WA_TEMPLATES[1]!, '967770414539', WA_TEMPLATES[1]!.example).template.components[0]!.parameters).toHaveLength(4));
 });

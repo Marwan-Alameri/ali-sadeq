@@ -1,0 +1,10 @@
+CREATE OR REPLACE FUNCTION public.whatsapp_enqueue_order()
+ RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
+AS $function$ DECLARE kind text; params jsonb; target text; pt text; BEGIN
+IF NEW.total_yer<=0 THEN RETURN NEW; END IF;
+SELECT haseb_point_number INTO pt FROM public.store_settings WHERE id;
+IF OLD.total_yer=0 THEN kind:='order_invoice'; target:=public.whatsapp_digits(NEW.phone); IF NEW.payment_method='credit' THEN kind:='order_status_update'; params:=jsonb_build_array(NEW.customer_name,NEW.order_number,'مؤكد - قيد التجهيز','يحدد المتجر المندوب لاحقاً'); ELSE params:=jsonb_build_array(NEW.customer_name,NEW.order_number,NEW.total_yer::text,coalesce(pt,'1744368')); END IF;
+ELSIF NEW.status IS DISTINCT FROM OLD.status OR NEW.courier_phone IS DISTINCT FROM OLD.courier_phone THEN kind:='order_status_update';target:=public.whatsapp_digits(NEW.phone);params:=jsonb_build_array(NEW.customer_name,NEW.order_number,CASE NEW.status WHEN 'payment_review' THEN 'جاري التحقق من الدفع' WHEN 'confirmed' THEN 'مؤكد - قيد التجهيز' WHEN 'delivered' THEN 'تم التسليم' WHEN 'cancelled' THEN 'ملغي' ELSE 'بانتظار الدفع' END,coalesce(nullif(NEW.courier_name,''),'يحدد المتجر المندوب لاحقاً')||' '||coalesce(NEW.courier_phone,'')); ELSE RETURN NEW; END IF;
+INSERT INTO public.whatsapp_jobs(dedupe_key,order_id,recipient,payload) VALUES(NEW.id::text||':'||kind||':'||NEW.status||':'||coalesce(NEW.courier_phone,''),NEW.id,target,jsonb_build_object('template',kind,'values',params)) ON CONFLICT DO NOTHING;
+IF NEW.status IN ('payment_review','confirmed','delivered','cancelled') THEN INSERT INTO public.whatsapp_jobs(dedupe_key,order_id,recipient,payload) VALUES(NEW.id::text||':merchant:'||NEW.status,NEW.id,'967770414539',jsonb_build_object('template','merchant_order_alert','values',jsonb_build_array(NEW.order_number,NEW.customer_name,NEW.total_yer::text,CASE NEW.status WHEN 'payment_review' THEN 'جاري التحقق من الدفع' WHEN 'confirmed' THEN 'مؤكد - قيد التجهيز' WHEN 'delivered' THEN 'تم التسليم' ELSE 'ملغي' END))) ON CONFLICT DO NOTHING; END IF;
+RETURN NEW; END $function$;
