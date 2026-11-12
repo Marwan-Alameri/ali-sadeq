@@ -27,7 +27,7 @@ export function StoreSettingsPanel({ owner, limited, onSaved }: { owner: boolean
     void run(async () => await supabase.rpc('save_store_settings', { p_number: num.trim(), p_name: name.trim(), p_rate: Number(rate) || 0, p_sar_pricing: sarPricing }), 'تم حفظ الإعدادات.');
   };
   const apply = () => {
-    if (!confirm(`سيتم تحديث سعر كل المنتجات بالريال اليمني = السعر بالسعودي × ${rate}. متابعة؟`)) return;
+    if (!confirm(`سيتم تحديث سعر المنتجات بالريال اليمني = السعر بالسعودي × ${rate}، عدا المنتجات المحددة بتسعير ثابت بالريال اليمني. متابعة؟`)) return;
     void run(async () => { const r = await supabase.rpc('apply_sar_rate'); return { error: r.error }; }, 'تم تحديث أسعار المنتجات حسب سعر الصرف.');
   };
   const reset = () => {

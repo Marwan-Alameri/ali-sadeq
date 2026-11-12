@@ -43,7 +43,7 @@ import WhatsAppTemplatesPanel from "@/components/store/WhatsAppTemplatesPanel";
 import AdministratorsPanel from "@/components/store/AdministratorsPanel";
 import { useServerFn } from "@tanstack/react-start";
 import { wakeOrderWhatsApp } from "@/lib/administration.functions";
-import { pricedTotal, canUseSAR, stockNeeded } from "@/lib/store-rules";
+import { pricedTotal, canUseSAR, cartonsNeeded } from "@/lib/store-rules";
 import { uploadImage } from "@/lib/store-media";
 import { getPublicCatalog } from "@/lib/catalog.functions";
 import { lovable } from "@/integrations/lovable/index";
@@ -275,7 +275,8 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
     priceSAR: "",
     stockCartons: "",
     expiryDate: "",
-    imageUrl: ""
+    imageUrl: "",
+    allowHalf: true, yerFixed:false,allowPiece:false,pieceLabel:"",piecesPerCarton:"",piecePriceYER:"",piecePriceSAR:""
   });
   const [editingProductId, setEditingProductId] = useState(null);
   const [productFile, setProductFile] = useState(null);
@@ -387,52 +388,34 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
   };
 
   // --- عمليات السلة ---
-  const addToCart = (product, isHalf = false) => {
+  const unitOf = (item) => item.isPiece ? "piece" : item.isHalf ? "half" : "carton";
+  const cartonsOf = (item, qty = item.quantity) => cartonsNeeded(qty, unitOf(item), item.piecesPerCarton);
+  const addToCart = (product, unit = "carton") => {
     if (product.stockCartons <= 0) return;
-
+    const isHalf = unit === "half", isPiece = unit === "piece";
     setCart((prev) => {
-      const existing = prev.find((item) => item.id === product.id && item.isHalf === isHalf);
-      if (existing) {
-        if (prev.filter(i => i.id === product.id).reduce((n,i) => n + stockNeeded(i.quantity + (i.isHalf === isHalf ? 1 : 0), i.isHalf), 0) > product.stockCartons) {
-          alert(`عذراً، التكمية المطلوبة تتجاوز المخزون المتاح (${product.stockCartons})`);
-          return prev;
-        }
-        return prev.map((item) =>
-          item.id === product.id && item.isHalf === isHalf
-            ? { ...item, quantity: item.quantity + 1 }
-            : item
-        );
-      } else {
-        const used = prev.filter(i => i.id === product.id).reduce((n,i) => n + stockNeeded(i.quantity,i.isHalf),0);
-        if (used + 1 > product.stockCartons) { alert("الكمية تتجاوز المخزون المتاح"); return prev; }
-        // حساب سعر النصف كرتون تلقائياً إذا تم اختيار نصف كرتون
-        const priceYER = isHalf ? product.priceYER / 2 : product.priceYER;
-        const priceSAR = isHalf ? product.priceSAR / 2 : product.priceSAR;
-        return [
-          ...prev,
-          {
-            ...product,
-            isHalf,
-            unitTitle: isHalf ? `نصف ${product.unitType}` : product.unitType,
-            priceYER,
-            priceSAR,
-            quantity: 1
-          }
-        ];
-      }
+      const same = (i) => i.id === product.id && unitOf(i) === unit;
+      const existing = prev.find(same);
+      const used = prev.filter(i => i.id === product.id).reduce((n,i) => n + cartonsOf(i, i.quantity + (same(i) ? 1 : 0)), 0)
+        + (existing ? 0 : cartonsNeeded(1, unit, product.piecesPerCarton));
+      if (used > product.stockCartons) { alert(`عذراً، الكمية المطلوبة تتجاوز المخزون المتاح (${product.stockCartons})`); return prev; }
+      if (existing) return prev.map((item) => same(item) ? { ...item, quantity: item.quantity + 1 } : item);
+      const priceYER = isPiece ? product.piecePriceYER : isHalf ? product.priceYER / 2 : product.priceYER;
+      const priceSAR = isPiece ? product.piecePriceSAR : isHalf ? product.priceSAR / 2 : product.priceSAR;
+      return [...prev, { ...product, isHalf, isPiece, unitTitle: isPiece ? product.pieceLabel : isHalf ? `نصف ${product.unitType}` : product.unitType, priceYER, priceSAR, quantity: 1 }];
     });
     setCartNotice(`أُضيف ${product.name} إلى السلة`);
   };
 
-  const updateCartQty = (id, isHalf, delta) => {
+  const updateCartQty = (id, unit, delta) => {
     setCart((prev) =>
       prev
         .map((item) => {
-          if (item.id === id && item.isHalf === isHalf) {
+          if (item.id === id && unitOf(item) === unit) {
             const newQty = item.quantity + delta;
             const stock = products.find(p => p.id === id)?.stockCartons ?? 0;
-            const used = prev.filter(i => i.id === id).reduce((n,i) => n + stockNeeded(i.isHalf === isHalf ? Math.max(0,newQty) : i.quantity, i.isHalf),0);
-            if (used > stock) { alert("الكمية تتجاوز المخزون المتاح"); return item; }
+            const used = prev.filter(i => i.id === id).reduce((n,i) => n + cartonsOf(i, unitOf(i) === unit ? Math.max(0,newQty) : i.quantity),0);
+            if (delta > 0 && used > stock) { alert("الكمية تتجاوز المخزون المتاح"); return item; }
             return newQty > 0 ? { ...item, quantity: newQty } : null;
           }
           return item;
@@ -469,7 +452,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
     const courier = { name: '', phone: '', zone: '' }; // Assigned by the merchant, never invented at checkout.
     setPlacing(true);
     const { data, error } = await supabase.rpc("place_order", {
-      p_items: cart.map((c) => ({ product_id: c.id, is_half: c.isHalf, quantity: c.quantity })),
+      p_items: cart.map((c) => ({ product_id: c.id, is_half: !!c.isHalf, is_piece: !!c.isPiece, quantity: c.quantity })),
       p_zone: deliveryZone === "free" ? "free" : String(safeFee),
       p_neighborhood: deliveryZone === "free" ? "قرب سوق ديلوكس" : selectedNeighborhood,
       p_phone: customerPhone,
@@ -491,6 +474,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
   };
 
   // --- لوحة التحكم: إضافة وتعديل منتج ---
+  const autoYER = (f) => !!(settings?.sar_pricing && settings.sar_rate > 0 && !f.yerFixed);
   const handleSaveProduct = async (e) => {
     e.preventDefault();
     if (user?.role !== "admin" || productBusy) return;
@@ -498,16 +482,24 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
     let uploaded = "";
     try {
       const stock = Number(newProd.stockCartons);
-      const effectiveYER = settings?.sar_pricing && settings.sar_rate > 0 ? Math.round(Number(newProd.priceSAR) * settings.sar_rate) : Number(newProd.priceYER);
-      if (!newProd.name.trim() || !newProd.unitType.trim() || effectiveYER <= 0 || Number(newProd.priceSAR) <= 0 || !Number.isInteger(stock) || stock < 0) throw new Error("أدخل اسم المنتج وأسعاراً موجبة ومخزوناً صحيحاً غير سالب.");
+      const auto = autoYER(newProd);
+      const rate = settings?.sar_rate > 0 ? settings.sar_rate : 375;
+      const sarOf = (sar, yer) => Number(sar) > 0 ? Number(sar) : Math.round((Number(yer) / rate) * 100) / 100;
+      const effectiveYER = auto ? Math.round(Number(newProd.priceSAR) * settings.sar_rate) : Number(newProd.priceYER);
+      const effectiveSAR = newProd.yerFixed ? sarOf(newProd.priceSAR, effectiveYER) : Number(newProd.priceSAR);
+      if (!newProd.name.trim() || !newProd.unitType.trim() || effectiveYER <= 0 || effectiveSAR <= 0 || !Number.isInteger(stock) || stock < 0) throw new Error("أدخل اسم المنتج وأسعاراً موجبة ومخزوناً صحيحاً غير سالب.");
+      const piecesPer = Number(newProd.piecesPerCarton);
+      const pieceYER = auto ? Math.round(Number(newProd.piecePriceSAR) * settings.sar_rate) : Number(newProd.piecePriceYER);
+      const pieceSAR = newProd.yerFixed ? sarOf(newProd.piecePriceSAR, pieceYER) : Number(newProd.piecePriceSAR);
+      if (newProd.allowPiece && (!newProd.pieceLabel.trim() || !Number.isInteger(piecesPer) || piecesPer < 2 || pieceYER <= 0 || pieceSAR <= 0)) throw new Error("أدخل اسم الوحدة الصغيرة (مثل دبة أو باكت) وعددها في الكرتون وسعرها.");
       let image = newProd.imageUrl;
       if (productFile) { uploaded = await uploadImage(productFile, "product-images", user.id); image = `product-images/${uploaded}`; }
-      const record = { name:newProd.name.trim(), category_id:newProd.category, unit_type:newProd.unitType.trim(), price_yer:effectiveYER, price_sar:Number(newProd.priceSAR), stock_cartons:stock, allow_half:newProd.allowHalf !== false, expiry_date:newProd.expiryDate || null, image_url:image || null };
+      const record = { name:newProd.name.trim(), category_id:newProd.category, unit_type:newProd.unitType.trim(), price_yer:effectiveYER, price_sar:effectiveSAR, stock_cartons:stock, allow_half:newProd.allowHalf !== false, yer_fixed:!!newProd.yerFixed, allow_piece:!!newProd.allowPiece, ...(newProd.allowPiece ? { piece_label:newProd.pieceLabel.trim(), pieces_per_carton:piecesPer, piece_price_yer:pieceYER, piece_price_sar:pieceSAR } : {}), expiry_date:newProd.expiryDate || null, image_url:image || null };
       const query = editingProductId ? supabase.from("products").update(record).eq("id",editingProductId) : supabase.from("products").insert(record);
       const { data, error } = await query.select("id").single();
       if (error || !data) throw new Error("تعذر حفظ المنتج. تحقق من البيانات والصلاحيات.");
       setEditingProductId(null); setProductFile(null);
-      setNewProd({ name:"",category:"staples",unitType:"كرتون",priceYER:"",priceSAR:"",stockCartons:"",expiryDate:"",imageUrl:"",allowHalf:true });
+      setNewProd({ name:"",category:"staples",unitType:"كرتون",priceYER:"",priceSAR:"",stockCartons:"",expiryDate:"",imageUrl:"",allowHalf:true,yerFixed:false,allowPiece:false,pieceLabel:"",piecesPerCarton:"",piecePriceYER:"",piecePriceSAR:"" });
       setReloadKey(k => k + 1); setProductMessage("تم حفظ المنتج بنجاح.");
     } catch (error) {
       if (uploaded) await supabase.storage.from("product-images").remove([uploaded]);
@@ -517,7 +509,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
 
   const handleEditClick = (p) => {
     setProductFile(null); setProductMessage(""); setEditingProductId(p.id);
-    setNewProd({ name:p.name,category:p.category,unitType:p.unitType,priceYER:p.priceYER,priceSAR:p.priceSAR,stockCartons:p.stockCartons,expiryDate:p.expiryDate,imageUrl:p.imageSource || p.imageUrl,allowHalf:p.allowHalf !== false });
+    setNewProd({ name:p.name,category:p.category,unitType:p.unitType,priceYER:p.priceYER,priceSAR:p.priceSAR,stockCartons:p.stockCartons,expiryDate:p.expiryDate,imageUrl:p.imageSource || p.imageUrl,allowHalf:p.allowHalf !== false,yerFixed:!!p.yerFixed,allowPiece:!!p.allowPiece,pieceLabel:p.allowPiece ? p.pieceLabel : "",piecesPerCarton:p.allowPiece ? p.piecesPerCarton : "",piecePriceYER:p.allowPiece ? p.piecePriceYER : "",piecePriceSAR:p.allowPiece ? p.piecePriceSAR : "" });
     setTimeout(() => formRef.current?.scrollIntoView({ behavior:"smooth", block:"start" }), 50);
   };
   const handleDeleteProduct = async (id) => {
@@ -881,7 +873,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                       {/* إمكانية طلب نصف كرتون للمعلبات والأصناف المناسبة */}
                       {product.unitType.includes("كرتون") && product.allowHalf !== false && (
                         <button
-                          onClick={() => addToCart(product, true)}
+                          onClick={() => addToCart(product, "half")}
                           disabled={isOutOfStock}
                           className={`w-full py-1.5 rounded-lg text-[11px] font-bold border transition-all flex items-center justify-center gap-1 ${
                             isOutOfStock
@@ -890,6 +882,19 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                           }`}
                         >
                           طلب (نصف كرتون)
+                        </button>
+                      )}
+                      {product.allowPiece && product.piecePriceYER > 0 && (
+                        <button
+                          onClick={() => addToCart(product, "piece")}
+                          disabled={isOutOfStock}
+                          className={`w-full py-1.5 rounded-lg text-[11px] font-bold border transition-all flex items-center justify-center gap-1 ${
+                            isOutOfStock
+                              ? "bg-gray-100 text-gray-300 border-gray-200 cursor-not-allowed"
+                              : "border-[#0F2137]/30 text-[#0F2137] hover:bg-emerald-50"
+                          }`}
+                        >
+                          طلب {product.pieceLabel} واحدة ({(showSAR ? product.piecePriceSAR : product.piecePriceYER).toLocaleString()} {currencyLabel})
                         </button>
                       )}
                     </div>
@@ -1095,9 +1100,9 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                     type="number"
                     min="0"
                     step="any"
-                    required={!settings?.sar_pricing}
-                    value={settings?.sar_pricing && settings.sar_rate > 0 ? (Number(newProd.priceSAR) ? Math.round(Number(newProd.priceSAR) * settings.sar_rate) : "") : newProd.priceYER}
-                    readOnly={!!(settings?.sar_pricing && settings.sar_rate > 0)}
+                    required={!autoYER(newProd)}
+                    value={autoYER(newProd) ? (Number(newProd.priceSAR) ? Math.round(Number(newProd.priceSAR) * settings.sar_rate) : "") : newProd.priceYER}
+                    readOnly={autoYER(newProd)}
                     title={settings?.sar_pricing ? "يُحسب تلقائياً: السعودي × سعر الصرف" : undefined}
                     onChange={(e) => setNewProd({ ...newProd, priceYER: e.target.value })}
                     placeholder="45000"
@@ -1111,7 +1116,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                     type="number"
                     min="0"
                     step="any"
-                    required
+                    required={!newProd.yerFixed}
                     value={newProd.priceSAR}
                     onChange={(e) => setNewProd({ ...newProd, priceSAR: e.target.value })}
                     placeholder="120"
@@ -1147,6 +1152,23 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                   <input type="checkbox" checked={newProd.allowHalf !== false} onChange={(e) => setNewProd({ ...newProd, allowHalf: e.target.checked })} />
                   السماح بطلب نصف كرتون (بنصف السعر بالضبط)
                 </label>
+                <label className="flex items-center gap-2 font-bold text-gray-700">
+                  <input type="checkbox" checked={!!newProd.yerFixed} onChange={(e) => setNewProd({ ...newProd, yerFixed: e.target.checked, priceYER: e.target.checked && autoYER(newProd) && Number(newProd.priceSAR) ? String(Math.round(Number(newProd.priceSAR) * settings.sar_rate)) : newProd.priceYER })} />
+                  تسعير ثابت بالريال اليمني (لا يتغير عند تطبيق سعر الصرف)
+                </label>
+                <label className="flex items-center gap-2 font-bold text-gray-700 md:col-span-3">
+                  <input type="checkbox" checked={!!newProd.allowPiece} onChange={(e) => setNewProd({ ...newProd, allowPiece: e.target.checked })} />
+                  السماح بالبيع بالوحدة الصغيرة من الكرتون (باكت، دبة، حبة...)
+                </label>
+                {newProd.allowPiece && (
+                  <div className="md:col-span-3 grid md:grid-cols-4 gap-3 bg-emerald-50 p-3 rounded-xl">
+                    <label className="space-y-1"><span className="block font-bold text-gray-700">اسم الوحدة</span><input value={newProd.pieceLabel} onChange={(e) => setNewProd({ ...newProd, pieceLabel: e.target.value })} placeholder="دبة" className="w-full p-2.5 rounded-xl border border-gray-300" /></label>
+                    <label className="space-y-1"><span className="block font-bold text-gray-700">عددها في الكرتون</span><input type="number" min="2" step="1" value={newProd.piecesPerCarton} onChange={(e) => setNewProd({ ...newProd, piecesPerCarton: e.target.value })} placeholder="4" className="w-full p-2.5 rounded-xl border border-gray-300" /></label>
+                    <label className="space-y-1"><span className="block font-bold text-gray-700">سعر الوحدة (YER)</span><input type="number" min="0" step="any" readOnly={autoYER(newProd)} value={autoYER(newProd) ? (Number(newProd.piecePriceSAR) ? Math.round(Number(newProd.piecePriceSAR) * settings.sar_rate) : "") : newProd.piecePriceYER} onChange={(e) => setNewProd({ ...newProd, piecePriceYER: e.target.value })} className="w-full p-2.5 rounded-xl border border-gray-300" /></label>
+                    <label className="space-y-1"><span className="block font-bold text-gray-700">سعر الوحدة (SAR){newProd.yerFixed ? " - اختياري" : ""}</span><input type="number" min="0" step="any" value={newProd.piecePriceSAR} onChange={(e) => setNewProd({ ...newProd, piecePriceSAR: e.target.value })} className="w-full p-2.5 rounded-xl border border-gray-300" /></label>
+                    <p className="md:col-span-4 text-[11px] text-gray-600">يُخصم كرتون كامل من المخزون عند بدء بيع وحداته (مثلاً 1 إلى 4 دبات = كرتون واحد).</p>
+                  </div>
+                )}
                 <div className="md:col-span-2 space-y-2">
                   <label className="block font-bold text-foreground" htmlFor="product-image">صورة المنتج</label>
                   <input id="product-image" type="file" accept="image/jpeg,image/png,image/webp" disabled={productBusy} onChange={e => setProductFile(e.target.files?.[0] || null)} className="w-full rounded-md border border-input bg-background p-2 text-foreground" />
@@ -1168,7 +1190,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                           stockCartons: "",
                           expiryDate: "",
                           imageUrl: "",
-                          allowHalf: true
+                          allowHalf: true, yerFixed:false,allowPiece:false,pieceLabel:"",piecesPerCarton:"",piecePriceYER:"",piecePriceSAR:""
                         });
                       }}
                       className="px-4 py-2 bg-gray-200 text-gray-700 font-bold rounded-xl"
@@ -1303,7 +1325,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                   <div className="space-y-3">
                     {cart.map((item) => (
                       <div
-                        key={`${item.id}-${item.isHalf}`}
+                        key={`${item.id}-${unitOf(item)}`}
                         className="bg-gray-50 p-3 rounded-2xl border border-gray-200 flex items-center justify-between gap-3"
                       >
                         <div className="flex items-center gap-3">
@@ -1319,19 +1341,19 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                         {/* التحكم بالكمية */}
                         <div className="flex items-center gap-2 bg-white px-2 py-1 rounded-xl border border-gray-200">
                           <button
-                            onClick={() => updateCartQty(item.id, item.isHalf, -1)}
+                            onClick={() => updateCartQty(item.id, unitOf(item), -1)}
                             className="text-gray-600 hover:text-red-600 font-bold px-1"
                           >
                             -
                           </button>
                           <span className="text-xs font-black text-[#0F2137]">{item.quantity}</span>
                           <button
-                            onClick={() => updateCartQty(item.id, item.isHalf, 1)}
+                            onClick={() => updateCartQty(item.id, unitOf(item), 1)}
                             className="text-gray-600 hover:text-emerald-600 font-bold px-1"
                           >
                             +
                           </button>
-                          <button aria-label={`حذف ${item.name} من السلة`} title="حذف" onClick={() => setCart((prev) => prev.filter((i) => !(i.id === item.id && i.isHalf === item.isHalf)))} className="text-red-500 hover:text-red-700 px-1">
+                          <button aria-label={`حذف ${item.name} من السلة`} title="حذف" onClick={() => setCart((prev) => prev.filter((i) => !(i.id === item.id && unitOf(i) === unitOf(item))))} className="text-red-500 hover:text-red-700 px-1">
                             <Trash2 className="w-4 h-4" />
                           </button>
                         </div>

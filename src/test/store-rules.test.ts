@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canUseSAR, commissionRate, pricedTotal, receiptDecision, stockNeeded } from '@/lib/store-rules';
+import { canUseSAR, cartonsNeeded, commissionRate, pricedTotal, receiptDecision, stockNeeded } from '@/lib/store-rules';
 describe('Store business rules', () => {
   it('YER below 100000 is 1%', () => expect(commissionRate(99999)).toBe(0.01));
   it('YER at 100000 is 0.5%', () => expect(commissionRate(100000)).toBe(0.005));
@@ -13,4 +13,5 @@ describe('Store business rules', () => {
   it('rejects non-successful receipts', () => expect(receiptDecision({ completed:false,preview:false,reference:'123456' },'123456')).toBe(false));
   it('allows only completed matching receipts', () => expect(receiptDecision({ completed:true,preview:false,reference:'123456' },'123456')).toBe(true));
   it('reserves whole stock for odd half carton quantities', () => expect(stockNeeded(3,true)).toBe(2));
+  it('4 oil cans per carton: 1 can reserves 1 carton, 5 cans reserve 2', () => { expect(cartonsNeeded(1,'piece',4)).toBe(1); expect(cartonsNeeded(4,'piece',4)).toBe(1); expect(cartonsNeeded(5,'piece',4)).toBe(2); });
 });

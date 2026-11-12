@@ -8,6 +8,10 @@ export function pricedTotal(subtotal: number, delivery: number, currency = 'YER'
 }
 export function canUseSAR(role?: string) { return role === 'admin'; }
 export function stockNeeded(quantity: number, half: boolean) { return half ? Math.ceil(quantity / 2) : quantity; }
+export function cartonsNeeded(quantity: number, unit: 'carton' | 'half' | 'piece', piecesPerCarton = 1) {
+  if (unit === 'piece') return Math.ceil(quantity / Math.max(1, piecesPerCarton));
+  return stockNeeded(quantity, unit === 'half');
+}
 export function receiptDecision(result: { completed: boolean; preview: boolean; reference: string | null }, reference: string) {
   return result.completed && !result.preview && result.reference === reference;
 }

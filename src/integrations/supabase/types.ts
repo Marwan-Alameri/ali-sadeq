@@ -162,8 +162,10 @@ export type Database = {
       }
       order_items: {
         Row: {
+          cartons_reserved: number | null
           id: number
           is_half: boolean
+          is_piece: boolean
           name: string
           order_id: string
           price_sar: number
@@ -173,8 +175,10 @@ export type Database = {
           unit_title: string
         }
         Insert: {
+          cartons_reserved?: number | null
           id?: number
           is_half?: boolean
+          is_piece?: boolean
           name: string
           order_id: string
           price_sar: number
@@ -184,8 +188,10 @@ export type Database = {
           unit_title: string
         }
         Update: {
+          cartons_reserved?: number | null
           id?: number
           is_half?: boolean
+          is_piece?: boolean
           name?: string
           order_id?: string
           price_sar?: number
@@ -332,6 +338,7 @@ export type Database = {
       products: {
         Row: {
           allow_half: boolean
+          allow_piece: boolean
           category_id: string
           created_at: string
           expiry_date: string | null
@@ -339,14 +346,20 @@ export type Database = {
           image_url: string | null
           is_popular: boolean
           name: string
+          piece_label: string
+          piece_price_sar: number
+          piece_price_yer: number
+          pieces_per_carton: number
           price_sar: number
           price_yer: number
           sales_count: number
           stock_cartons: number
           unit_type: string
+          yer_fixed: boolean
         }
         Insert: {
           allow_half?: boolean
+          allow_piece?: boolean
           category_id: string
           created_at?: string
           expiry_date?: string | null
@@ -354,14 +367,20 @@ export type Database = {
           image_url?: string | null
           is_popular?: boolean
           name: string
+          piece_label?: string
+          piece_price_sar?: number
+          piece_price_yer?: number
+          pieces_per_carton?: number
           price_sar?: number
           price_yer?: number
           sales_count?: number
           stock_cartons?: number
           unit_type?: string
+          yer_fixed?: boolean
         }
         Update: {
           allow_half?: boolean
+          allow_piece?: boolean
           category_id?: string
           created_at?: string
           expiry_date?: string | null
@@ -369,11 +388,16 @@ export type Database = {
           image_url?: string | null
           is_popular?: boolean
           name?: string
+          piece_label?: string
+          piece_price_sar?: number
+          piece_price_yer?: number
+          pieces_per_carton?: number
           price_sar?: number
           price_yer?: number
           sales_count?: number
           stock_cartons?: number
           unit_type?: string
+          yer_fixed?: boolean
         }
         Relationships: [
           {
