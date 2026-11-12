@@ -3,10 +3,10 @@ export const isSuccessful = (status: string) => ['confirmed', 'delivered'].inclu
 export function creditFits(balance: number, purchase: number, limit: number) {
   return purchase > 0 && balance + purchase <= limit;
 }
-export function receiptMatchesPayment(result: { paidAt: string | null; amount: number | null; currency: string | null }, orderTime: string, amount: number, now = Date.now()) {
+export function receiptMatchesPayment(result: { paidAt: string | null; amount: number | null; currency: string | null }, orderTime: string, amount: number, now = Date.now(), currency: 'YER' | 'SAR' = 'YER') {
   const paid = result.paidAt ? Date.parse(result.paidAt) : NaN;
   // Bank receipt timestamps must carry the Yemen UTC+3 offset.
-  return Number.isFinite(paid) && paid >= Date.parse(orderTime) && paid <= now + 5 * 60_000 && result.currency === 'YER' && result.amount !== null && amountMatches(result.amount, amount);
+  return Number.isFinite(paid) && paid >= Date.parse(orderTime) && paid <= now + 5 * 60_000 && result.currency === currency && result.amount !== null && amountMatches(result.amount, amount);
 }
 /** Haseb sometimes drops the decimal point (50.5 shown as 55). Accept only for fractional totals whose digits match. */
 export function amountMatches(receipt: number, expected: number) {
@@ -18,6 +18,10 @@ export function amountMatches(receipt: number, expected: number) {
 }
 export function pointMatches(found: string | null, expected: string) {
   return !!found && found.replace(/[^0-9]/g, '') === expected.replace(/[^0-9]/g, '');
+}
+export function accountNameMatches(found: string | null, expected: string) {
+  const normalize = (value: string) => value.normalize('NFKC').replace(/[\u064B-\u065F\u0670]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+  return !!found && normalize(found) === normalize(expected);
 }
 export function periodBounds(date: string, mode: 'daily' | 'weekly' | 'monthly') {
   const start = new Date(`${date}T00:00:00Z`);

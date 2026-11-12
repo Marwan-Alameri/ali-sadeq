@@ -1,4 +1,8 @@
 # Roadmap
+- [x] Add Kuraimi YER/SAR account payment options, account settings, currency-specific checkout/delivery and strict receipt validation; both order types passed a rolled-back database test.
+- [ ] Calibrate and accept real Kuraimi YER/SAR account receipts — blocked on the merchant's actual account details and user's sample receipts.
+- [x] Collapse best/slow sellers and WhatsApp template/job lists behind controls; add daily WhatsApp delivery history and expandable message contents.
+- [x] Add both Kuraimi account services to the storefront footer.
 - [x] Route new bot merchant notifications to 770414539; database function verified and seven template tests passed; bot number/customer recipients preserved, no pending old-recipient merchant jobs.
 - [x] First-visit purchase and Haseb receipt instructions, with browser-local acknowledgement and existing account entry.
 - [x] Signed durable WhatsApp receiver and phone-matched order-code replies; synthetic signed callback persisted and Meta accepted test reply to 736520627 (recipient delivery not yet verified)

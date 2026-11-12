@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canUseSAR, cartonsNeeded, commissionRate, pricedTotal, receiptDecision, sarPriceFor, stockNeeded } from '@/lib/store-rules';
+import { canUseSAR, cartonsNeeded, commissionRate, isBankPayment, paymentCurrency, pricedTotal, receiptDecision, sarPriceFor, stockNeeded, validPaymentReference } from '@/lib/store-rules';
 describe('Store business rules', () => {
   it('YER below 100000 is 1%', () => expect(commissionRate(99999)).toBe(0.01));
   it('YER at 100000 is 0.5%', () => expect(commissionRate(100000)).toBe(0.005));
@@ -16,4 +16,7 @@ describe('Store business rules', () => {
   it('4 oil cans per carton: 1 can reserves 1 carton, 5 cans reserve 2', () => { expect(cartonsNeeded(1,'piece',4)).toBe(1); expect(cartonsNeeded(4,'piece',4)).toBe(1); expect(cartonsNeeded(5,'piece',4)).toBe(2); });
   it('fixed-YER products carry no Saudi price even when one is typed', () => { expect(sarPriceFor(true, 120)).toBe(0); expect(sarPriceFor(true, '')).toBe(0); });
   it('YER-priced products keep the typed Saudi price', () => { expect(sarPriceFor(false, 120)).toBe(120); expect(sarPriceFor(false, '12.5')).toBe(12.5); });
+  it('SAR account orders use SAR while Haseb and YER accounts use YER', () => { expect(paymentCurrency('kuraimi_sar')).toBe('SAR'); expect(paymentCurrency('kuraimi_yer')).toBe('YER'); expect(paymentCurrency('haseb')).toBe('YER'); });
+  it('all three bank methods require screened receipts but credit does not', () => { expect(isBankPayment('haseb')).toBe(true); expect(isBankPayment('kuraimi_yer')).toBe(true); expect(isBankPayment('kuraimi_sar')).toBe(true); expect(isBankPayment('credit')).toBe(false); });
+  it('Haseb references stay numeric while Kuraimi account references accept FT references', () => { expect(validPaymentReference('haseb','FT26036BK90J')).toBe(false); expect(validPaymentReference('kuraimi_sar','FT26036BK90J')).toBe(true); });
 });

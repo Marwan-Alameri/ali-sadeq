@@ -35,7 +35,9 @@ import {
   Eye,
   Camera,
   Layers,
-  Award
+  Award,
+  ChevronDown,
+  ChevronUp
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -43,7 +45,7 @@ import WhatsAppTemplatesPanel from "@/components/store/WhatsAppTemplatesPanel";
 import AdministratorsPanel from "@/components/store/AdministratorsPanel";
 import { useServerFn } from "@tanstack/react-start";
 import { wakeOrderWhatsApp } from "@/lib/administration.functions";
-import { pricedTotal, canUseSAR, cartonsNeeded, sarPriceFor } from "@/lib/store-rules";
+import { pricedTotal, canUseSAR, cartonsNeeded, isSarAccountPayment, sarPriceFor } from "@/lib/store-rules";
 import { uploadImage } from "@/lib/store-media";
 import { getPublicCatalog } from "@/lib/catalog.functions";
 import { lovable } from "@/integrations/lovable/index";
@@ -256,7 +258,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
   useEffect(() => { if (!cartNotice) return; const t = setTimeout(() => setCartNotice(""), 1800); return () => clearTimeout(t); }, [cartNotice]);
   const [lowStockLimit, setLowStockLimit] = useState(10);
   useEffect(() => { const v = Number(localStorage.getItem("lowStockLimit")); if (v > 0) setLowStockLimit(v); }, []);
-  const [paymentMethod, setPaymentMethod] = useState("haseb"); // 'haseb' | 'transfer' | 'credit'
+  const [paymentMethod, setPaymentMethod] = useState("haseb"); // haseb | kuraimi_yer | kuraimi_sar | credit
   const [deliveryZone, setDeliveryZone] = useState("free"); // 'free' (قريب من سوق ديلوكس) or 'half' (بقية أحياء تعز)
   const [selectedNeighborhood, setSelectedNeighborhood] = useState("شارع جمال");
   const [clientNotes, setClientNotes] = useState("");
@@ -282,6 +284,8 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
   const [productFile, setProductFile] = useState(null);
   const [productBusy, setProductBusy] = useState(false);
   const [productMessage, setProductMessage] = useState("");
+  const [showBestSellers, setShowBestSellers] = useState(false);
+  const [showStaleProducts, setShowStaleProducts] = useState(false);
   useEffect(() => { if (!canUseSAR(user?.role)) setCurrency("YER"); }, [user?.role]);
   const showSAR = currency === "SAR" && canUseSAR(user?.role);
   sarView.on = showSAR;
@@ -298,13 +302,14 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
     return cart.reduce((sum, item) => sum + item.priceSAR * item.quantity, 0);
   }, [cart]);
 
-  // رسوم التوصيل بحسب المنطقة (مجاني بالقرب من ديلوكس، 1500 YER لأحياء تعز)
+  const effectiveMethod = user?.isApprovedCredit && paymentMethod === "credit" ? "credit" : paymentMethod;
+  const sarCheckout = isSarAccountPayment(effectiveMethod);
+  // رسوم التوصيل بحسب المنطقة؛ طلبات حساب SAR تدفع أجرة المندوب نقداً باليمني عند الوصول.
   const safeFee = Math.max(500, Math.round(Number(deliveryFee) || 500));
-  const deliveryFeeYER = deliveryZone === "free" ? 0 : safeFee;
-  // A cart with no Saudi-priced product has no Saudi side at all, delivery fee included.
-  const deliveryFeeSAR = deliveryZone === "free" || cartSubtotalSAR <= 0 ? 0 : Math.round(safeFee / (settings?.sar_rate || 375) * 100) / 100;
+  const deliveryFeeYER = sarCheckout || deliveryZone === "free" ? 0 : safeFee;
+  const deliveryFeeSAR = sarCheckout || deliveryZone === "free" || cartSubtotalSAR <= 0 ? 0 : Math.round(safeFee / (settings?.sar_rate || 375) * 100) / 100;
+  const cartHasMissingSAR = cart.some(item => Number(item.priceSAR) <= 0);
 
-  const effectiveMethod = user?.isApprovedCredit && paymentMethod === "credit" ? "credit" : "haseb";
   const pricingYER = pricedTotal(cartSubtotalYER, cart.length ? deliveryFeeYER : 0, "YER", effectiveMethod);
   const pricingSAR = pricedTotal(cartSubtotalSAR, cart.length ? deliveryFeeSAR : 0, "SAR", effectiveMethod);
   const totalYER = pricingYER.total;
@@ -449,16 +454,16 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
     setCheckoutError("");
     if (!user) { setLoginModalOpen(true); setCheckoutError("سجّل الدخول أولاً لإتمام الطلب."); return; }
     if (customerPhone.replace(/\D/g, "").length < 7) { setCheckoutError("أدخل رقم جوالك للتواصل والتوصيل."); return; }
-    const method = user.role === "credit" && paymentMethod === "credit" ? "credit" : "haseb";
+    if (sarCheckout && cartHasMissingSAR) { setCheckoutError("توجد منتجات غير مسعّرة بالريال السعودي. احذفها أو اختر الدفع بالريال اليمني."); return; }
     const courier = { name: '', phone: '', zone: '' }; // Assigned by the merchant, never invented at checkout.
     setPlacing(true);
     const { data, error } = await supabase.rpc("place_order", {
       p_items: cart.map((c) => ({ product_id: c.id, is_half: !!c.isHalf, is_piece: !!c.isPiece, quantity: c.quantity })),
-      p_zone: deliveryZone === "free" ? "free" : String(safeFee),
-      p_neighborhood: deliveryZone === "free" ? "قرب سوق ديلوكس" : selectedNeighborhood,
+      p_zone: sarCheckout ? "courier_on_arrival" : deliveryZone === "free" ? "free" : String(safeFee),
+      p_neighborhood: !sarCheckout && deliveryZone === "free" ? "قرب سوق ديلوكس" : selectedNeighborhood,
       p_phone: customerPhone,
       p_notes: clientNotes,
-      p_method: method,
+      p_method: effectiveMethod,
       p_courier_name: courier.name,
       p_courier_phone: courier.phone,
     });
@@ -987,12 +992,13 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                     <BarChart3 className="w-5 h-5 text-[#34D399]" />
                     المنتجات الأكثر طلباً وحركة (Best Sellers)
                   </h3>
-                  <span className="text-xs bg-emerald-100 text-emerald-800 font-bold px-2.5 py-0.5 rounded-full">
-                    محدث لحظياً
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs bg-emerald-100 text-emerald-800 font-bold px-2.5 py-0.5 rounded-full">محدث لحظياً</span>
+                    <button aria-expanded={showBestSellers} onClick={() => setShowBestSellers(v => !v)} className="px-2.5 py-1 rounded-lg bg-gray-100 font-bold text-xs flex items-center gap-1">{showBestSellers ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}{showBestSellers ? 'إخفاء' : 'عرض المنتجات'}</button>
+                  </div>
                 </div>
 
-                <div className="space-y-3">
+                {showBestSellers && <div className="space-y-3">
                   {topSellers.map((item, idx) => (
                     <div key={item.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-100">
                       <div className="flex items-center gap-3">
@@ -1010,7 +1016,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                       </div>
                     </div>
                   ))}
-                </div>
+                </div>}
               </div>
 
               {/* المنتجات الراكدة (Stale / Low Demand Items) */}
@@ -1020,12 +1026,13 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                     <AlertTriangle className="w-5 h-5 text-amber-500" />
                     المنتجات الراكدة بطيئة الحركة
                   </h3>
-                  <span className="text-xs bg-amber-100 text-amber-800 font-bold px-2.5 py-0.5 rounded-full">
-                    تتطلب عروض ترويجية
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs bg-amber-100 text-amber-800 font-bold px-2.5 py-0.5 rounded-full">تتطلب عروض ترويجية</span>
+                    <button aria-expanded={showStaleProducts} onClick={() => setShowStaleProducts(v => !v)} className="px-2.5 py-1 rounded-lg bg-gray-100 font-bold text-xs flex items-center gap-1">{showStaleProducts ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}{showStaleProducts ? 'إخفاء' : 'عرض المنتجات'}</button>
+                  </div>
                 </div>
 
-                <div className="space-y-3">
+                {showStaleProducts && <div className="space-y-3">
                   {staleProducts.length > 0 ? (
                     staleProducts.map((item) => (
                       <div key={item.id} className="flex items-center justify-between p-3 bg-amber-50/50 rounded-xl border border-amber-100">
@@ -1042,7 +1049,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                   ) : (
                     <p className="text-xs text-gray-500 text-center py-6">لا توجد منتجات راكدة حالياً.</p>
                   )}
-                </div>
+                </div>}
               </div>
             </div>
 
@@ -1334,7 +1341,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                           <div>
                             <h4 className="font-bold text-xs text-[#0F2137]">{item.name}</h4>
                             <span className="text-[11px] text-gray-500 block">
-                              {item.unitTitle} ({!showSAR || item.priceSAR <= 0 ? `${fmt(item.priceYER * pricingYER.factor)} YER` : `${fmt(item.priceSAR * pricingSAR.factor)} SAR`})
+                              {item.unitTitle} ({!sarCheckout && (!showSAR || item.priceSAR <= 0) ? `${fmt(item.priceYER * pricingYER.factor)} YER` : `${fmt(item.priceSAR * pricingSAR.factor)} SAR`})
                             </span>
                           </div>
                         </div>
@@ -1374,7 +1381,8 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                         <input
                           type="radio"
                           name="delivery"
-                          checked={deliveryZone === "free"}
+                          checked={!sarCheckout && deliveryZone === "free"}
+                          disabled={sarCheckout}
                           onChange={() => setDeliveryZone("free")}
                           className="accent-[#0F2137]"
                         />
@@ -1385,13 +1393,15 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                         <input
                           type="radio"
                           name="delivery"
-                          checked={deliveryZone === "half"}
+                          checked={!sarCheckout && deliveryZone === "half"}
+                          disabled={sarCheckout}
                           onChange={() => setDeliveryZone("half")}
                           className="accent-[#0F2137]"
                         />
                         <span>توصيل لأحياء تعز — أنت تحدد أجرة المندوب</span>
                       </label>
-                      {deliveryZone === "half" && <div className="space-y-1.5 bg-white rounded-xl p-2 border border-emerald-200">
+                      {sarCheckout && <label className="flex items-center gap-2 rounded-xl bg-white p-2 font-bold text-amber-900 border border-amber-200"><input type="radio" checked disabled readOnly /> احسب مندوب التوصيل فور وصوله إليك بالريال اليمني</label>}
+                      {!sarCheckout && deliveryZone === "half" && <div className="space-y-1.5 bg-white rounded-xl p-2 border border-emerald-200">
                         <label className="block font-bold">أجرة التوصيل (من 500 ريال فأكثر):</label>
                         <div className="flex gap-2">
                           <select value={[500,1000,1500,2000,2500,3000,4000,5000].includes(safeFee) ? safeFee : ""} onChange={(e) => e.target.value && setDeliveryFee(Number(e.target.value))} className="flex-1 p-2 rounded-xl border border-gray-300 bg-white font-bold">
@@ -1438,8 +1448,16 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                           />
                           <span>خدمة حاسب / بنك الكريمي 💳</span>
                         </label>
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input type="radio" name="payment" value="kuraimi_yer" checked={paymentMethod === "kuraimi_yer"} onChange={() => setPaymentMethod("kuraimi_yer")} className="accent-[#0F2137]" />
+                          <span>خدمة حساب بالريال اليمني / بنك الكريمي 💳</span>
+                        </label>
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input type="radio" name="payment" value="kuraimi_sar" checked={paymentMethod === "kuraimi_sar"} onChange={() => setPaymentMethod("kuraimi_sar")} className="accent-[#0F2137]" />
+                          <span>خدمة حساب بالريال السعودي / بنك الكريمي 💳</span>
+                        </label>
 
-<p className="text-[11px] text-gray-500">بعد تأكيد الطلب ستظهر لك بيانات حساب حاسب لتحويل المبلغ.</p>
+<p className="text-[11px] text-gray-500">بعد تأكيد الطلب ستظهر لك بيانات الحساب المعتمد لتحويل المبلغ وإرفاق السند للفحص.</p>
 
                         {/* خيار طلب بالأجل يظهر للعملاء المعتمدين فقط */}
                         {user && user.role === "credit" && (
@@ -1488,20 +1506,22 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
             {cart.length > 0 && (
               <div className="p-4 bg-gray-50 border-t space-y-3">
                 <div className="space-y-1 text-xs">
-                  <div className="flex justify-between font-bold text-[#0F2137]">
+                  {!sarCheckout && <div className="flex justify-between font-bold text-[#0F2137]">
                     <span>الإجمالي بالريال اليمني:</span>
                     <span className="text-base text-emerald-700">{totalYER.toLocaleString()} YER</span>
-                  </div>
-                  {currency === "SAR" && canUseSAR(user?.role) && totalSAR > 0 && <div className="flex justify-between font-bold text-gray-600">
+                  </div>}
+                  {(sarCheckout || (effectiveMethod === "credit" && currency === "SAR" && canUseSAR(user?.role))) && totalSAR > 0 && <div className="flex justify-between font-bold text-gray-600">
                     <span>الإجمالي بالريال السعودي:</span>
                     <span className="text-sm text-blue-700">{fmt(totalSAR)} SAR</span>
                   </div>}
+                  {sarCheckout && <p className="text-amber-800 font-bold">الإجمالي لا يشمل أجرة المندوب؛ تُدفع بالريال اليمني عند الوصول.</p>}
                 </div>
+                {sarCheckout && cartHasMissingSAR && <p role="alert" className="text-xs text-red-600 font-bold">توجد منتجات غير مسعّرة بالريال السعودي. احذفها أو اختر الدفع بالريال اليمني.</p>}
 
                 {checkoutError && <p className="text-xs text-red-600 font-bold">{checkoutError}</p>}
                 {!user && <p className="text-[11px] text-gray-500">لإتمام الطلب يلزم تسجيل الدخول (بحساب Google أو البريد).</p>}
                 <button
-                  disabled={placing}
+                  disabled={placing || (sarCheckout && cartHasMissingSAR)}
                   onClick={handleCheckout}
                   className="w-full py-3 bg-[#0F2137] text-[#34D399] font-black rounded-2xl hover:bg-[#1A365D] transition-all shadow-xl flex items-center justify-center gap-2 text-sm"
                 >
@@ -1563,14 +1583,15 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                   <span>عدد الأصناف المشتراة:</span>
                   <span>{completedOrder.order_items.length} أصناف</span>
                 </div>
-                <div className="flex justify-between font-bold text-[#0F2137]">
+                {!isSarAccountPayment(completedOrder.payment_method) && <div className="flex justify-between font-bold text-[#0F2137]">
                   <span>المبلغ الإجمالي (ريال يمني):</span>
                   <span className="text-emerald-700 font-black">{fmt(completedOrder.total_yer)} YER</span>
-                </div>
-                {currency === "SAR" && canUseSAR(user?.role) && <div className="flex justify-between font-bold text-gray-600">
+                </div>}
+                {(isSarAccountPayment(completedOrder.payment_method) || (completedOrder.payment_method === "credit" && currency === "SAR" && canUseSAR(user?.role))) && <div className="flex justify-between font-bold text-gray-600">
                   <span>المبلغ الإجمالي (ريال سعودي):</span>
                   <span className="text-blue-700 font-black">{fmt(completedOrder.total_sar)} SAR</span>
                 </div>}
+                {isSarAccountPayment(completedOrder.payment_method) && <p className="text-amber-800 font-bold">أجرة المندوب تُحسب وتُدفع بالريال اليمني عند الوصول.</p>}
               </div>
 
               {completedOrder.status === "awaiting_payment" ? (
@@ -1741,6 +1762,8 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                 خدمة سداد حاسب / بنك الكريمي متوفرة 💳
               </span>
             </div>
+            <div><span className="bg-[#34D399]/20 text-[#34D399] px-3 py-1 rounded-full text-[11px] font-bold">خدمة حساب بالريال اليمني / بنك الكريمي متوفرة 💳</span></div>
+            <div><span className="bg-[#34D399]/20 text-[#34D399] px-3 py-1 rounded-full text-[11px] font-bold">خدمة حساب بالريال السعودي / بنك الكريمي متوفرة 💳</span></div>
           </div>
         </div>
 

@@ -15,5 +15,14 @@ export function cartonsNeeded(quantity: number, unit: 'carton' | 'half' | 'piece
   return stockNeeded(quantity, unit === 'half');
 }
 export function receiptDecision(result: { completed: boolean; preview: boolean; reference: string | null }, reference: string) {
-  return result.completed && !result.preview && result.reference === reference;
+  return result.completed && !result.preview && result.reference?.toUpperCase() === reference.toUpperCase();
+}
+export function isBankPayment(method: string) { return ['haseb', 'kuraimi_yer', 'kuraimi_sar'].includes(method); }
+export function isSarAccountPayment(method: string) { return method === 'kuraimi_sar'; }
+export function paymentCurrency(method: string): 'YER' | 'SAR' { return isSarAccountPayment(method) ? 'SAR' : 'YER'; }
+export function paymentMethodLabel(method: string) {
+  return ({ haseb: 'خدمة حاسب / بنك الكريمي', kuraimi_yer: 'خدمة حساب بالريال اليمني / بنك الكريمي', kuraimi_sar: 'خدمة حساب بالريال السعودي / بنك الكريمي', credit: 'طلب بالأجل' } as Record<string, string>)[method] || method;
+}
+export function validPaymentReference(method: string, reference: string) {
+  return method === 'haseb' ? /^[0-9]{3,40}$/.test(reference) : /^[A-Z0-9-]{3,40}$/i.test(reference);
 }

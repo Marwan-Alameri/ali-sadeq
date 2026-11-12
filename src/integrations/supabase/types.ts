@@ -496,6 +496,10 @@ export type Database = {
           haseb_point_name: string
           haseb_point_number: string
           id: boolean
+          kuraimi_sar_account_name: string
+          kuraimi_sar_account_number: string
+          kuraimi_yer_account_name: string
+          kuraimi_yer_account_number: string
           sar_pricing: boolean
           sar_rate: number
           updated_at: string
@@ -504,6 +508,10 @@ export type Database = {
           haseb_point_name?: string
           haseb_point_number?: string
           id?: boolean
+          kuraimi_sar_account_name?: string
+          kuraimi_sar_account_number?: string
+          kuraimi_yer_account_name?: string
+          kuraimi_yer_account_number?: string
           sar_pricing?: boolean
           sar_rate?: number
           updated_at?: string
@@ -512,6 +520,10 @@ export type Database = {
           haseb_point_name?: string
           haseb_point_number?: string
           id?: boolean
+          kuraimi_sar_account_name?: string
+          kuraimi_sar_account_number?: string
+          kuraimi_yer_account_name?: string
+          kuraimi_yer_account_number?: string
           sar_pricing?: boolean
           sar_rate?: number
           updated_at?: string
@@ -752,6 +764,19 @@ export type Database = {
       reset_store_operations: { Args: never; Returns: undefined }
       review_credit: {
         Args: { p_approve: boolean; p_note: string; p_user: string }
+        Returns: undefined
+      }
+      save_payment_settings: {
+        Args: {
+          p_name: string
+          p_number: string
+          p_rate: number
+          p_sar_name: string
+          p_sar_number: string
+          p_sar_pricing: boolean
+          p_yer_name: string
+          p_yer_number: string
+        }
         Returns: undefined
       }
       save_store_settings: {

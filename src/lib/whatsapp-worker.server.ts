@@ -35,7 +35,11 @@ export async function runWhatsAppWork(maxJobs = 1) {
       if (!template || !approved.includes(template.name)) {
         checked(await db.from('whatsapp_jobs').update({ next_attempt_at: new Date(Date.now()+300_000).toISOString(), error: { message: 'Waiting for Meta template approval' } }).eq('id', job.id)); continue;
       }
-      body = templatePayload(template, job.recipient, payload.values ?? []);
+      const values = [...(payload.values ?? [])];
+      // Jobs queued before multi-currency templates keep their original amount/destination meaning.
+      if ((template.name === 'order_invoice' || template.name === 'merchant_order_alert') && values[2] && !values[2].includes('ريال')) values[2] = `${values[2]} ريال يمني`;
+      if (template.name === 'order_invoice' && values[3] && /^[0-9]+$/.test(values[3])) values[3] = `خدمة حاسب - بنك الكريمي على الرقم ${values[3]}`;
+      body = templatePayload(template, job.recipient, values);
     }
     const claimed = checked(await db.rpc('whatsapp_claim_job', { p_id: job.id }));
     if (!claimed?.length) continue;

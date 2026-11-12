@@ -1,15 +1,16 @@
 import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
-import { receiptDecision } from './store-rules';
-import { receiptMatchesPayment, pointMatches } from './finance-rules';
+import { isBankPayment, paymentCurrency, receiptDecision, validPaymentReference } from './store-rules';
+import { accountNameMatches, receiptMatchesPayment, pointMatches } from './finance-rules';
 
 export const validateReceipt = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
-  .inputValidator((value: unknown) => z.object({ orderId: z.string().uuid(), path: z.string().max(250), reference: z.string().trim().regex(/^[0-9]{3,40}$/) }).parse(value))
+  .inputValidator((value: unknown) => z.object({ orderId: z.string().uuid(), path: z.string().max(250), reference: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{3,40}$/) }).parse(value))
   .handler(async ({ data, context }) => {
-    const { data: order } = await context.supabase.from('orders').select('id,status,user_id,payment_method,created_at,total_yer').eq('id', data.orderId).eq('user_id', context.userId).maybeSingle();
-    if (!order || order.status !== 'awaiting_payment' || order.payment_method !== 'haseb') return { error: 'لا يمكن تحديث هذا الطلب.' };
+    const { data: order } = await context.supabase.from('orders').select('id,status,user_id,payment_method,created_at,total_yer,total_sar').eq('id', data.orderId).eq('user_id', context.userId).maybeSingle();
+    if (!order || order.status !== 'awaiting_payment' || !isBankPayment(order.payment_method)) return { error: 'لا يمكن تحديث هذا الطلب.' };
+    if (!validPaymentReference(order.payment_method, data.reference)) return { error: order.payment_method === 'haseb' ? 'رقم عملية حاسب يجب أن يتكون من أرقام فقط.' : 'أدخل رقم العملية أو المرجع كما يظهر في السند.' };
     if (!data.path.startsWith(`${context.userId}/${data.orderId}/`) || data.path.includes('..')) return { error: 'مسار السند غير صالح.' };
     // Privileged writes only after verifying the order belongs to the authenticated caller.
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
@@ -34,9 +35,19 @@ export const validateReceipt = createServerFn({ method: 'POST' })
       const { inspectReceipt } = await import('./receipt-ai/inspect.server');
       const result = await inspectReceipt(key, bytes, jpeg ? 'image/jpeg' : png ? 'image/png' : 'image/webp');
       if (!receiptDecision(result, data.reference)) return { error: 'السند غير مقبول: يلزم سند نجاح نهائي ورقم عملية مطابق؛ شاشات متابعة/إلغاء لا تثبت الدفع.' };
-      const { data: settings } = await supabaseAdmin.from('store_settings').select('haseb_point_number,haseb_point_name').eq('id', true).maybeSingle();
-      if (settings && !pointMatches(result.pointNumber, settings.haseb_point_number)) return { error: `السند غير مقبول: رقم نقطة حاسب في السند لا يطابق نقطة المتجر المعتمدة (${settings.haseb_point_number}).` };
-      if (!receiptMatchesPayment(result, order.created_at, Number(order.total_yer))) return { error: 'السند لا يطابق هذا الطلب: يجب أن يكون التحويل بعد إنشاء الطلب، ومبلغه مطابقاً للإجمالي بالريال اليمني، وتاريخه ووقته واضحين.' };
+      const { data: settings } = await supabaseAdmin.from('store_settings').select('haseb_point_number,haseb_point_name,kuraimi_yer_account_number,kuraimi_yer_account_name,kuraimi_sar_account_number,kuraimi_sar_account_name').eq('id', true).maybeSingle();
+      if (!settings) return { error: 'بيانات حساب المتجر غير متاحة.' };
+      if (order.payment_method === 'haseb') {
+        if (!pointMatches(result.pointNumber, settings.haseb_point_number)) return { error: `السند غير مقبول: رقم نقطة حاسب في السند لا يطابق نقطة المتجر المعتمدة (${settings.haseb_point_number}).` };
+      } else {
+        const yer = order.payment_method === 'kuraimi_yer';
+        const expectedNumber = yer ? settings.kuraimi_yer_account_number : settings.kuraimi_sar_account_number;
+        const expectedName = yer ? settings.kuraimi_yer_account_name : settings.kuraimi_sar_account_name;
+        if (!pointMatches(result.accountNumber, expectedNumber) || !accountNameMatches(result.accountName, expectedName)) return { error: 'السند غير مقبول: رقم الحساب أو اسم صاحب الحساب لا يطابق حساب المتجر المعتمد لهذه العملة.' };
+      }
+      const currency = paymentCurrency(order.payment_method);
+      const expectedAmount = Number(currency === 'SAR' ? order.total_sar : order.total_yer);
+      if (!receiptMatchesPayment(result, order.created_at, expectedAmount, Date.now(), currency)) return { error: `السند لا يطابق هذا الطلب: يجب أن يكون التحويل بعد إنشاء الطلب، ومبلغه مطابقاً للإجمالي ${currency === 'SAR' ? 'بالريال السعودي' : 'بالريال اليمني'}، وتاريخه ووقته واضحين.` };
       const { error } = await supabaseAdmin.rpc('finalize_payment_receipt', { p_order: order.id, p_user: context.userId, p_path: data.path, p_hash: hash, p_ref: data.reference });
       if (error) return { error: 'تعذر اعتماد السند؛ ربما استُخدم رقم العملية مسبقاً أو تغيّرت حالة الطلب.' };
       return { error: null };
