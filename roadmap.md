@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Apply approved multiline formatting to all three local WhatsApp templates; preserve payment variables and run template regression tests.
 - [x] Add Kuraimi YER/SAR account payment options, account settings, currency-specific checkout/delivery and strict receipt validation; both order types passed a rolled-back database test.
 - [ ] Calibrate and accept real Kuraimi YER/SAR account receipts — blocked on the merchant's actual account details and user's sample receipts.
 - [x] Collapse best/slow sellers and WhatsApp template/job lists behind controls; add daily WhatsApp delivery history and expandable message contents.
@@ -28,7 +29,7 @@
 - [x] Google verification and sitemap submission — exact root property returned siteOwner and sitemap submission succeeded; search result appearance remains Google's decision
 - [x] Three Arabic WhatsApp templates saved in admin panel (bot number 734370578)
 - [x] Connect WhatsApp Business 734370578 and submit three Arabic templates — Meta returned PENDING for all three; order alerts configured for 736520627 without changing the public store contact
-- [ ] Resubmit the modified invoice and merchant-alert template text for the new currencies/payment destinations, then await Meta approval — external Meta review required
+- [ ] Submit the three modified multiline template bodies to Meta as new templates and switch sending after approval — local formatting does not update Meta's approved text; external submission/review remains outstanding.
 - [x] Implement durable inbox, transactional message processing, status history reconciliation, protected order notifications and scoped replies; recovery runs on subsequent deliveries/order actions or owner processing button
 - [ ] Confirm actual outbound delivery callbacks and real incoming routing; pending templates defer proactive notifications; quiet periods defer recovery until new traffic or owner processing
 - [x] Cart delete, low-stock alert, SAR only when SAR selected, cart opens only on click, admin-entered courier
