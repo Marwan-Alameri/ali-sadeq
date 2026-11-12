@@ -28,7 +28,7 @@
 - [x] Google verification and sitemap submission — exact root property returned siteOwner and sitemap submission succeeded; search result appearance remains Google's decision
 - [x] Three Arabic WhatsApp templates saved in admin panel (bot number 734370578)
 - [x] Connect WhatsApp Business 734370578 and submit three Arabic templates — Meta returned PENDING for all three; order alerts configured for 736520627 without changing the public store contact
-- [ ] Meta approval of the three templates — awaiting Meta review
+- [ ] Resubmit the modified invoice and merchant-alert template text for the new currencies/payment destinations, then await Meta approval — external Meta review required
 - [x] Implement durable inbox, transactional message processing, status history reconciliation, protected order notifications and scoped replies; recovery runs on subsequent deliveries/order actions or owner processing button
 - [ ] Confirm actual outbound delivery callbacks and real incoming routing; pending templates defer proactive notifications; quiet periods defer recovery until new traffic or owner processing
 - [x] Cart delete, low-stock alert, SAR only when SAR selected, cart opens only on click, admin-entered courier
