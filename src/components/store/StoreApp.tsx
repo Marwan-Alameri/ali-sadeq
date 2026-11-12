@@ -43,7 +43,7 @@ import WhatsAppTemplatesPanel from "@/components/store/WhatsAppTemplatesPanel";
 import AdministratorsPanel from "@/components/store/AdministratorsPanel";
 import { useServerFn } from "@tanstack/react-start";
 import { wakeOrderWhatsApp } from "@/lib/administration.functions";
-import { pricedTotal, canUseSAR, cartonsNeeded } from "@/lib/store-rules";
+import { pricedTotal, canUseSAR, cartonsNeeded, sarPriceFor } from "@/lib/store-rules";
 import { uploadImage } from "@/lib/store-media";
 import { getPublicCatalog } from "@/lib/catalog.functions";
 import { lovable } from "@/integrations/lovable/index";
@@ -301,7 +301,8 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
   // رسوم التوصيل بحسب المنطقة (مجاني بالقرب من ديلوكس، 1500 YER لأحياء تعز)
   const safeFee = Math.max(500, Math.round(Number(deliveryFee) || 500));
   const deliveryFeeYER = deliveryZone === "free" ? 0 : safeFee;
-  const deliveryFeeSAR = deliveryZone === "free" ? 0 : Math.round(safeFee / (settings?.sar_rate || 375) * 100) / 100;
+  // A cart with no Saudi-priced product has no Saudi side at all, delivery fee included.
+  const deliveryFeeSAR = deliveryZone === "free" || cartSubtotalSAR <= 0 ? 0 : Math.round(safeFee / (settings?.sar_rate || 375) * 100) / 100;
 
   const effectiveMethod = user?.isApprovedCredit && paymentMethod === "credit" ? "credit" : "haseb";
   const pricingYER = pricedTotal(cartSubtotalYER, cart.length ? deliveryFeeYER : 0, "YER", effectiveMethod);
@@ -483,15 +484,13 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
     try {
       const stock = Number(newProd.stockCartons);
       const auto = autoYER(newProd);
-      const rate = settings?.sar_rate > 0 ? settings.sar_rate : 375;
-      const sarOf = (sar, yer) => Number(sar) > 0 ? Number(sar) : Math.round((Number(yer) / rate) * 100) / 100;
       const effectiveYER = auto ? Math.round(Number(newProd.priceSAR) * settings.sar_rate) : Number(newProd.priceYER);
-      const effectiveSAR = newProd.yerFixed ? sarOf(newProd.priceSAR, effectiveYER) : Number(newProd.priceSAR);
-      if (!newProd.name.trim() || !newProd.unitType.trim() || effectiveYER <= 0 || effectiveSAR <= 0 || !Number.isInteger(stock) || stock < 0) throw new Error("أدخل اسم المنتج وأسعاراً موجبة ومخزوناً صحيحاً غير سالب.");
+      const effectiveSAR = sarPriceFor(!!newProd.yerFixed, newProd.priceSAR);
+      if (!newProd.name.trim() || !newProd.unitType.trim() || effectiveYER <= 0 || (!newProd.yerFixed && effectiveSAR <= 0) || !Number.isInteger(stock) || stock < 0) throw new Error("أدخل اسم المنتج وأسعاراً موجبة ومخزوناً صحيحاً غير سالب.");
       const piecesPer = Number(newProd.piecesPerCarton);
       const pieceYER = auto ? Math.round(Number(newProd.piecePriceSAR) * settings.sar_rate) : Number(newProd.piecePriceYER);
-      const pieceSAR = newProd.yerFixed ? sarOf(newProd.piecePriceSAR, pieceYER) : Number(newProd.piecePriceSAR);
-      if (newProd.allowPiece && (!newProd.pieceLabel.trim() || !Number.isInteger(piecesPer) || piecesPer < 2 || pieceYER <= 0 || pieceSAR <= 0)) throw new Error("أدخل اسم الوحدة الصغيرة (مثل دبة أو باكت) وعددها في الكرتون وسعرها.");
+      const pieceSAR = sarPriceFor(!!newProd.yerFixed, newProd.piecePriceSAR);
+      if (newProd.allowPiece && (!newProd.pieceLabel.trim() || !Number.isInteger(piecesPer) || piecesPer < 2 || pieceYER <= 0 || (!newProd.yerFixed && pieceSAR <= 0))) throw new Error("أدخل اسم الوحدة الصغيرة (مثل دبة أو باكت) وعددها في الكرتون وسعرها.");
       let image = newProd.imageUrl;
       if (productFile) { uploaded = await uploadImage(productFile, "product-images", user.id); image = `product-images/${uploaded}`; }
       const record = { name:newProd.name.trim(), category_id:newProd.category, unit_type:newProd.unitType.trim(), price_yer:effectiveYER, price_sar:effectiveSAR, stock_cartons:stock, allow_half:newProd.allowHalf !== false, yer_fixed:!!newProd.yerFixed, allow_piece:!!newProd.allowPiece, ...(newProd.allowPiece ? { piece_label:newProd.pieceLabel.trim(), pieces_per_carton:piecesPer, piece_price_yer:pieceYER, piece_price_sar:pieceSAR } : {}), expiry_date:newProd.expiryDate || null, image_url:image || null };
@@ -784,7 +783,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                 const isOutOfStock = product.stockCartons <= 0;
                 const shownYER = pricedTotal(product.priceYER,0,"YER",effectiveMethod).total;
                 const shownSAR = pricedTotal(product.priceSAR,0,"SAR",effectiveMethod).total;
-                const price = currency === "YER" ? shownYER : shownSAR;
+                const price = currency === "YER" || product.priceSAR <= 0 ? shownYER : shownSAR;
                 const currencyLabel = currency === "YER" ? "YER" : "SAR";
 
                 return (
@@ -845,7 +844,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                               {fmt(shownYER)} YER
                             </span>
                           </div>
-                          {user?.role === "admin" && currency === "SAR" && <div className="flex justify-between items-center text-xs text-emerald-800">
+                          {user?.role === "admin" && currency === "SAR" && product.priceSAR > 0 && <div className="flex justify-between items-center text-xs text-emerald-800">
                             <span className="font-medium">السعر (ريال سعودي):</span>
                             <span className="font-bold text-xs">
                               {fmt(shownSAR)} SAR
@@ -894,7 +893,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                               : "border-[#0F2137]/30 text-[#0F2137] hover:bg-emerald-50"
                           }`}
                         >
-                          طلب {product.pieceLabel} واحدة ({(showSAR ? product.piecePriceSAR : product.piecePriceYER).toLocaleString()} {currencyLabel})
+                          طلب {product.pieceLabel} واحدة ({(showSAR && product.piecePriceSAR > 0 ? product.piecePriceSAR : product.piecePriceYER).toLocaleString()} {showSAR && product.piecePriceSAR > 0 ? "SAR" : "YER"})
                         </button>
                       )}
                     </div>
@@ -1117,11 +1116,13 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                     min="0"
                     step="any"
                     required={!newProd.yerFixed}
-                    value={newProd.priceSAR}
+                    readOnly={!!newProd.yerFixed}
+                    value={newProd.yerFixed ? 0 : newProd.priceSAR}
                     onChange={(e) => setNewProd({ ...newProd, priceSAR: e.target.value })}
-                    placeholder="120"
-                    className="w-full p-2.5 rounded-xl border border-gray-300 focus:border-[#34D399] outline-none"
+                    placeholder={newProd.yerFixed ? "غير مسعّر بالسعودي" : "120"}
+                    className={`w-full p-2.5 rounded-xl border border-gray-300 focus:border-[#34D399] outline-none ${newProd.yerFixed ? "bg-gray-100 text-gray-500" : ""}`}
                   />
+                  {newProd.yerFixed && <p className="text-[11px] text-gray-600 mt-1">المنتج مسعّر بالريال اليمني فقط، لذلك لا يُحسب له سعر سعودي ويبقى 0.</p>}
                 </div>
 
                 <div>
@@ -1153,7 +1154,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                   السماح بطلب نصف كرتون (بنصف السعر بالضبط)
                 </label>
                 <label className="flex items-center gap-2 font-bold text-gray-700">
-                  <input type="checkbox" checked={!!newProd.yerFixed} onChange={(e) => setNewProd({ ...newProd, yerFixed: e.target.checked, priceYER: e.target.checked && autoYER(newProd) && Number(newProd.priceSAR) ? String(Math.round(Number(newProd.priceSAR) * settings.sar_rate)) : newProd.priceYER })} />
+                  <input type="checkbox" checked={!!newProd.yerFixed} onChange={(e) => setNewProd({ ...newProd, yerFixed: e.target.checked, priceYER: e.target.checked && autoYER(newProd) && Number(newProd.priceSAR) ? String(Math.round(Number(newProd.priceSAR) * settings.sar_rate)) : newProd.priceYER, priceSAR: e.target.checked ? "" : newProd.priceSAR, piecePriceSAR: e.target.checked ? "" : newProd.piecePriceSAR })} />
                   تسعير ثابت بالريال اليمني (لا يتغير عند تطبيق سعر الصرف)
                 </label>
                 <label className="flex items-center gap-2 font-bold text-gray-700 md:col-span-3">
@@ -1165,7 +1166,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                     <label className="space-y-1"><span className="block font-bold text-gray-700">اسم الوحدة</span><input value={newProd.pieceLabel} onChange={(e) => setNewProd({ ...newProd, pieceLabel: e.target.value })} placeholder="دبة" className="w-full p-2.5 rounded-xl border border-gray-300" /></label>
                     <label className="space-y-1"><span className="block font-bold text-gray-700">عددها في الكرتون</span><input type="number" min="2" step="1" value={newProd.piecesPerCarton} onChange={(e) => setNewProd({ ...newProd, piecesPerCarton: e.target.value })} placeholder="4" className="w-full p-2.5 rounded-xl border border-gray-300" /></label>
                     <label className="space-y-1"><span className="block font-bold text-gray-700">سعر الوحدة (YER)</span><input type="number" min="0" step="any" readOnly={autoYER(newProd)} value={autoYER(newProd) ? (Number(newProd.piecePriceSAR) ? Math.round(Number(newProd.piecePriceSAR) * settings.sar_rate) : "") : newProd.piecePriceYER} onChange={(e) => setNewProd({ ...newProd, piecePriceYER: e.target.value })} className="w-full p-2.5 rounded-xl border border-gray-300" /></label>
-                    <label className="space-y-1"><span className="block font-bold text-gray-700">سعر الوحدة (SAR){newProd.yerFixed ? " - اختياري" : ""}</span><input type="number" min="0" step="any" value={newProd.piecePriceSAR} onChange={(e) => setNewProd({ ...newProd, piecePriceSAR: e.target.value })} className="w-full p-2.5 rounded-xl border border-gray-300" /></label>
+                    <label className="space-y-1"><span className="block font-bold text-gray-700">سعر الوحدة (SAR){newProd.yerFixed ? " - غير مسعّر" : ""}</span><input type="number" min="0" step="any" readOnly={!!newProd.yerFixed} value={newProd.yerFixed ? 0 : newProd.piecePriceSAR} onChange={(e) => setNewProd({ ...newProd, piecePriceSAR: e.target.value })} className={`w-full p-2.5 rounded-xl border border-gray-300 ${newProd.yerFixed ? "bg-gray-100 text-gray-500" : ""}`} /></label>
                     <p className="md:col-span-4 text-[11px] text-gray-600">يُخصم كرتون كامل من المخزون عند بدء بيع وحداته (مثلاً 1 إلى 4 دبات = كرتون واحد).</p>
                   </div>
                 )}
@@ -1254,7 +1255,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                           {INITIAL_CATEGORIES.find((c) => c.id === p.category)?.name}
                         </td>
                         <td className="p-3 font-bold text-emerald-700">{p.priceYER.toLocaleString()}</td>
-                        <td className="p-3 font-bold text-blue-700">{p.priceSAR.toLocaleString()}</td>
+                        <td className="p-3 font-bold text-blue-700">{p.priceSAR > 0 ? p.priceSAR.toLocaleString() : "غير مسعّر"}</td>
                         <td className="p-3">
                           <span
                             className={`px-2 py-0.5 rounded font-bold ${
@@ -1333,7 +1334,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                           <div>
                             <h4 className="font-bold text-xs text-[#0F2137]">{item.name}</h4>
                             <span className="text-[11px] text-gray-500 block">
-                              {item.unitTitle} ({!showSAR ? `${fmt(item.priceYER * pricingYER.factor)} YER` : `${fmt(item.priceSAR * pricingSAR.factor)} SAR`})
+                              {item.unitTitle} ({!showSAR || item.priceSAR <= 0 ? `${fmt(item.priceYER * pricingYER.factor)} YER` : `${fmt(item.priceSAR * pricingSAR.factor)} SAR`})
                             </span>
                           </div>
                         </div>
@@ -1491,7 +1492,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                     <span>الإجمالي بالريال اليمني:</span>
                     <span className="text-base text-emerald-700">{totalYER.toLocaleString()} YER</span>
                   </div>
-                  {currency === "SAR" && canUseSAR(user?.role) && <div className="flex justify-between font-bold text-gray-600">
+                  {currency === "SAR" && canUseSAR(user?.role) && totalSAR > 0 && <div className="flex justify-between font-bold text-gray-600">
                     <span>الإجمالي بالريال السعودي:</span>
                     <span className="text-sm text-blue-700">{fmt(totalSAR)} SAR</span>
                   </div>}

@@ -75,7 +75,7 @@ table{width:100%;border-collapse:collapse;margin-top:16px;font-size:13px}th,td{b
 <p><b>العميل:</b> ${esc(o.customer_name)} — ${esc(o.phone)}<br><b>التوصيل:</b> تعز - ${esc(o.neighborhood)}<br><b>الدفع:</b> ${o.payment_method === "credit" ? "آجل" : "حاسب / الكريمي"}${o.payment_ref ? " — رقم العملية: " + esc(o.payment_ref) : ""}</p>
 <table><thead><tr><th>#</th><th>الصنف</th><th>الوحدة</th><th>الكمية</th><th>السعر (YER)</th><th>المجموع (YER)</th></tr></thead><tbody>${rows}</tbody></table>
 <div class="tot"><div><span>المجموع:</span><b>${fmt(o.subtotal_yer)} YER</b></div><div><span>التوصيل:</span><b>${fmt(o.delivery_fee_yer)} YER</b></div>
-<div><span>الإجمالي:</span><b>${fmt(o.total_yer)} YER</b></div>${admin && sarView.on ? `<div><span>بالسعودي:</span><b>${fmt(o.total_sar)} SAR</b></div>` : ""}</div>
+<div><span>الإجمالي:</span><b>${fmt(o.total_yer)} YER</b></div>${admin && sarView.on && o.total_sar > 0 ? `<div><span>بالسعودي:</span><b>${fmt(o.total_sar)} SAR</b></div>` : ""}</div>
 ${o.notes ? `<p><b>ملاحظات:</b> ${esc(o.notes)}</p>` : ""}<script>window.onload=()=>window.print()</script></body></html>`);
   w.document.close();
 }
@@ -112,7 +112,7 @@ export function HasebPayBox({ order, onDone, admin = false }) {
   return (
     <section className="border-t border-border py-4 space-y-3 text-xs text-foreground">
       <h4 className="font-bold flex items-center gap-2"><CreditCard /> السداد عبر حاسب — الكريمي</h4>
-      <p>المبلغ: <b>{fmt(order.total_yer)} YER</b>{admin && sarView.on && <> | {fmt(order.total_sar)} SAR</>}</p>
+      <p>المبلغ: <b>{fmt(order.total_yer)} YER</b>{admin && sarView.on && order.total_sar > 0 && <> | {fmt(order.total_sar)} SAR</>}</p>
       <div>اسم نقطة حاسب: <b>{HASEB_ACCOUNT.name}</b><br />رقم النقطة: <b>{HASEB_ACCOUNT.number}</b></div>
       <label className="block space-y-1"><span>رقم العملية</span><input disabled={busy} inputMode="numeric" maxLength={40} value={ref} onChange={e => setRef(e.target.value)} className="w-full rounded-md border border-input bg-background p-2" /></label>
       <label className="block space-y-1"><span>سند إتمام التحويل</span><input disabled={busy} type="file" accept="image/jpeg,image/png,image/webp" onChange={e => setFile(e.target.files?.[0] || null)} className="w-full rounded-md border border-input bg-background p-2" /></label>
@@ -179,7 +179,7 @@ function OrderCard({ o, admin, onChanged }) {
         {admin && <> — <b>{o.customer_name}</b> ({o.phone}) — {o.neighborhood}</>}
       </div>
       {o.payment_ref && <div>رقم عملية حاسب: <b>{o.payment_ref}</b></div>}
-      <div className="font-black text-emerald-700">{fmt(o.total_yer)} YER {admin && sarView.on && <span className="text-blue-700">| {fmt(o.total_sar)} SAR</span>}</div>
+      <div className="font-black text-emerald-700">{fmt(o.total_yer)} YER {admin && sarView.on && o.total_sar > 0 && <span className="text-blue-700">| {fmt(o.total_sar)} SAR</span>}</div>
       {open && (
         <ul className="bg-gray-50 rounded-xl p-2 space-y-1">
           {o.order_items.map((i) => <li key={i.id}>{i.name} ({i.unit_title}) × {i.quantity} = {fmt(i.price_yer * i.quantity)} YER</li>)}

@@ -7,6 +7,8 @@ export function pricedTotal(subtotal: number, delivery: number, currency = 'YER'
   return { total: base + commission, commission, factor: subtotal > 0 ? 1 + commission / subtotal : 1 };
 }
 export function canUseSAR(role?: string) { return role === 'admin'; }
+/** A product priced only in YER carries no Saudi price at all: 0 means "not priced in SAR". */
+export function sarPriceFor(yerFixed: boolean, sar: number | string) { return yerFixed ? 0 : Number(sar) || 0; }
 export function stockNeeded(quantity: number, half: boolean) { return half ? Math.ceil(quantity / 2) : quantity; }
 export function cartonsNeeded(quantity: number, unit: 'carton' | 'half' | 'piece', piecesPerCarton = 1) {
   if (unit === 'piece') return Math.ceil(quantity / Math.max(1, piecesPerCarton));

@@ -120,6 +120,13 @@
       "when": 1794493538796,
       "tag": "0016_product_yer_pricing_and_piece_units",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1794494459081,
+      "tag": "0017_yer_only_products_no_sar_price",
+      "breakpoints": true
     }
   ]
 }
