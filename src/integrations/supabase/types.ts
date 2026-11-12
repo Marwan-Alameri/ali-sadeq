@@ -331,6 +331,7 @@ export type Database = {
       }
       products: {
         Row: {
+          allow_half: boolean
           category_id: string
           created_at: string
           expiry_date: string | null
@@ -345,6 +346,7 @@ export type Database = {
           unit_type: string
         }
         Insert: {
+          allow_half?: boolean
           category_id: string
           created_at?: string
           expiry_date?: string | null
@@ -359,6 +361,7 @@ export type Database = {
           unit_type?: string
         }
         Update: {
+          allow_half?: boolean
           category_id?: string
           created_at?: string
           expiry_date?: string | null
@@ -463,6 +466,33 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      store_settings: {
+        Row: {
+          haseb_point_name: string
+          haseb_point_number: string
+          id: boolean
+          sar_pricing: boolean
+          sar_rate: number
+          updated_at: string
+        }
+        Insert: {
+          haseb_point_name?: string
+          haseb_point_number?: string
+          id?: boolean
+          sar_pricing?: boolean
+          sar_rate?: number
+          updated_at?: string
+        }
+        Update: {
+          haseb_point_name?: string
+          haseb_point_number?: string
+          id?: boolean
+          sar_pricing?: boolean
+          sar_rate?: number
+          updated_at?: string
+        }
+        Relationships: []
       }
       user_roles: {
         Row: {
@@ -645,6 +675,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      apply_sar_rate: { Args: never; Returns: number }
       can_manage_orders: { Args: never; Returns: boolean }
       commission_rate: {
         Args: { p_currency: string; p_method: string; p_total: number }
@@ -668,6 +699,7 @@ export type Database = {
         Returns: boolean
       }
       is_platform_admin: { Args: never; Returns: boolean }
+      is_store_manager: { Args: never; Returns: boolean }
       manage_store_administrator: {
         Args: { p_enabled: boolean; p_user: string }
         Returns: undefined
@@ -693,8 +725,18 @@ export type Database = {
         Args: { p_limit: number; p_user: string }
         Returns: undefined
       }
+      reset_store_operations: { Args: never; Returns: undefined }
       review_credit: {
         Args: { p_approve: boolean; p_note: string; p_user: string }
+        Returns: undefined
+      }
+      save_store_settings: {
+        Args: {
+          p_name: string
+          p_number: string
+          p_rate: number
+          p_sar_pricing: boolean
+        }
         Returns: undefined
       }
       set_credit_limit: {

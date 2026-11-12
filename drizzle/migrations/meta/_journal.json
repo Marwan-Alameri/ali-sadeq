@@ -99,6 +99,13 @@
       "when": 1794360477922,
       "tag": "0013_tighten_auth_trigger_execute",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1794462659731,
+      "tag": "0014_store_settings_half_delivery_limited_admin",
+      "breakpoints": true
     }
   ]
 }
