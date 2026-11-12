@@ -703,24 +703,23 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                   </div>
                 </div>
 
-                {/* كارت مباشر للتواصل مع علي صادق */}
-                <div className="bg-[#0A1625]/80 p-5 rounded-2xl border border-[#34D399]/30 text-center space-y-3 shadow-xl">
-                  <div className="w-12 h-12 rounded-full bg-[#34D399]/20 text-[#34D399] mx-auto flex items-center justify-center">
-                    <PhoneCall className="w-6 h-6" />
+                {/* إعلان تكسيب للحلول الرقمية */}
+                <div aria-label="تكسيب للحلول الرقمية" className="bg-brand-surface p-5 rounded-lg border border-brand-accent/30 text-center space-y-3 text-brand-foreground">
+                  <div className="flex items-center justify-center gap-3">
+                    <img src={taksibLogo.url} alt="شعار تكسيب" width={64} height={64} className="size-16 shrink-0 rounded-lg bg-background object-contain p-1" />
+                    <div className="text-right">
+                      <span className="text-xs text-brand-muted">شريكك الرقمي</span>
+                      <h3 className="font-black text-xl text-brand-accent">تكسيب</h3>
+                      <p className="text-xs">للحلول الرقمية</p>
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="font-bold text-sm text-white">إدارة المبيعات المباشرة</h3>
-                    <p className="text-xs text-gray-400">علي صادق</p>
-                    <p className="text-lg font-black text-[#34D399] dir-ltr mt-1">+967 770 414 539</p>
-                  </div>
-                  <a
-                    href="https://wa.me/967770414539"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="block w-full py-2 bg-[#34D399] text-[#0F2137] text-xs font-black rounded-xl hover:brightness-110 transition-all shadow-md"
-                  >
-                    تواصل مباشرة عبر الواتساب
-                  </a>
+                  <p className="font-bold text-sm">حوّل تجارتك إلى تجربة رقمية</p>
+                  <p className="text-xs leading-6 text-brand-muted">متاجر إلكترونية · حلول دفع · بوتات واتساب</p>
+                  <Button asChild className="w-full bg-brand-accent text-brand-surface hover:bg-brand-accent/90 text-xs font-bold">
+                    <a href={`https://wa.me/${TAKSIB_WA}?text=${encodeURIComponent('مرحباً تكسيب، أود الاستفسار عن حلولكم الرقمية.')}`} target="_blank" rel="noreferrer">
+                      <MessageSquare className="size-4" /> تواصل مع تكسيب
+                    </a>
+                  </Button>
                 </div>
               </div>
             </div>
