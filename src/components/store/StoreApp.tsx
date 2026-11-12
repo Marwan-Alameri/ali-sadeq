@@ -49,7 +49,11 @@ import { getPublicCatalog } from "@/lib/catalog.functions";
 import { lovable } from "@/integrations/lovable/index";
 import { FinancePanel } from "./FinancePanel";
 import { CreditPanel } from "./CreditPanel";
-import { OrdersPanel, HasebPayBox, fetchOrder, openWhatsApp, printInvoice, fmt } from "./orders";
+import { OrdersPanel, HasebPayBox, fetchOrder, openWhatsApp, printInvoice, fmt, sarView } from "./orders";
+import { StoreSettingsPanel, useStoreSettings } from "./StoreSettingsPanel";
+import storeLogo from "@/assets/store-logo.jpg.asset.json";
+import taksibLogo from "@/assets/taksib-logo.png.asset.json";
+const TAKSIB_WA = "967734370578";
 
 // --- البيانات الأولية الافتراضية للعلامة التجارية والمخزون ---
 
@@ -277,6 +281,11 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
   const [productBusy, setProductBusy] = useState(false);
   const [productMessage, setProductMessage] = useState("");
   useEffect(() => { if (!canUseSAR(user?.role)) setCurrency("YER"); }, [user?.role]);
+  const showSAR = currency === "SAR" && canUseSAR(user?.role);
+  sarView.on = showSAR;
+  const settings = useStoreSettings(reloadKey);
+  const formRef = React.useRef(null);
+  const [deliveryFee, setDeliveryFee] = useState(1500);
 
   // --- حسابات السلة والمبالغ ---
   const cartSubtotalYER = useMemo(() => {
@@ -288,8 +297,9 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
   }, [cart]);
 
   // رسوم التوصيل بحسب المنطقة (مجاني بالقرب من ديلوكس، 1500 YER لأحياء تعز)
-  const deliveryFeeYER = deliveryZone === "free" ? 0 : 1500;
-  const deliveryFeeSAR = deliveryZone === "free" ? 0 : 4;
+  const safeFee = Math.max(500, Math.round(Number(deliveryFee) || 500));
+  const deliveryFeeYER = deliveryZone === "free" ? 0 : safeFee;
+  const deliveryFeeSAR = deliveryZone === "free" ? 0 : Math.round(safeFee / (settings?.sar_rate || 375) * 100) / 100;
 
   const effectiveMethod = user?.isApprovedCredit && paymentMethod === "credit" ? "credit" : "haseb";
   const pricingYER = pricedTotal(cartSubtotalYER, cart.length ? deliveryFeeYER : 0, "YER", effectiveMethod);
@@ -395,8 +405,8 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
         const used = prev.filter(i => i.id === product.id).reduce((n,i) => n + stockNeeded(i.quantity,i.isHalf),0);
         if (used + 1 > product.stockCartons) { alert("الكمية تتجاوز المخزون المتاح"); return prev; }
         // حساب سعر النصف كرتون تلقائياً إذا تم اختيار نصف كرتون
-        const priceYER = isHalf ? Math.ceil(product.priceYER / 2) + 500 : product.priceYER;
-        const priceSAR = isHalf ? Math.ceil(product.priceSAR / 2) + 2 : product.priceSAR;
+        const priceYER = isHalf ? product.priceYER / 2 : product.priceYER;
+        const priceSAR = isHalf ? product.priceSAR / 2 : product.priceSAR;
         return [
           ...prev,
           {
@@ -459,7 +469,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
     setPlacing(true);
     const { data, error } = await supabase.rpc("place_order", {
       p_items: cart.map((c) => ({ product_id: c.id, is_half: c.isHalf, quantity: c.quantity })),
-      p_zone: deliveryZone,
+      p_zone: deliveryZone === "free" ? "free" : String(safeFee),
       p_neighborhood: deliveryZone === "free" ? "قرب سوق ديلوكس" : selectedNeighborhood,
       p_phone: customerPhone,
       p_notes: clientNotes,
@@ -482,20 +492,21 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
   // --- لوحة التحكم: إضافة وتعديل منتج ---
   const handleSaveProduct = async (e) => {
     e.preventDefault();
-    if (user?.role !== "admin" || user?.isLimitedAdmin || productBusy) return;
+    if (user?.role !== "admin" || productBusy) return;
     setProductMessage(""); setProductBusy(true);
     let uploaded = "";
     try {
       const stock = Number(newProd.stockCartons);
-      if (!newProd.name.trim() || !newProd.unitType.trim() || Number(newProd.priceYER) <= 0 || Number(newProd.priceSAR) <= 0 || !Number.isInteger(stock) || stock < 0) throw new Error("أدخل اسم المنتج وأسعاراً موجبة ومخزوناً صحيحاً غير سالب.");
+      const effectiveYER = settings?.sar_pricing && settings.sar_rate > 0 ? Math.round(Number(newProd.priceSAR) * settings.sar_rate) : Number(newProd.priceYER);
+      if (!newProd.name.trim() || !newProd.unitType.trim() || effectiveYER <= 0 || Number(newProd.priceSAR) <= 0 || !Number.isInteger(stock) || stock < 0) throw new Error("أدخل اسم المنتج وأسعاراً موجبة ومخزوناً صحيحاً غير سالب.");
       let image = newProd.imageUrl;
       if (productFile) { uploaded = await uploadImage(productFile, "product-images", user.id); image = `product-images/${uploaded}`; }
-      const record = { name:newProd.name.trim(), category_id:newProd.category, unit_type:newProd.unitType.trim(), price_yer:Number(newProd.priceYER), price_sar:Number(newProd.priceSAR), stock_cartons:stock, expiry_date:newProd.expiryDate || null, image_url:image || null };
+      const record = { name:newProd.name.trim(), category_id:newProd.category, unit_type:newProd.unitType.trim(), price_yer:effectiveYER, price_sar:Number(newProd.priceSAR), stock_cartons:stock, allow_half:newProd.allowHalf !== false, expiry_date:newProd.expiryDate || null, image_url:image || null };
       const query = editingProductId ? supabase.from("products").update(record).eq("id",editingProductId) : supabase.from("products").insert(record);
       const { data, error } = await query.select("id").single();
       if (error || !data) throw new Error("تعذر حفظ المنتج. تحقق من البيانات والصلاحيات.");
       setEditingProductId(null); setProductFile(null);
-      setNewProd({ name:"",category:"staples",unitType:"كرتون",priceYER:"",priceSAR:"",stockCartons:"",expiryDate:"",imageUrl:"" });
+      setNewProd({ name:"",category:"staples",unitType:"كرتون",priceYER:"",priceSAR:"",stockCartons:"",expiryDate:"",imageUrl:"",allowHalf:true });
       setReloadKey(k => k + 1); setProductMessage("تم حفظ المنتج بنجاح.");
     } catch (error) {
       if (uploaded) await supabase.storage.from("product-images").remove([uploaded]);
@@ -505,10 +516,11 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
 
   const handleEditClick = (p) => {
     setProductFile(null); setProductMessage(""); setEditingProductId(p.id);
-    setNewProd({ name:p.name,category:p.category,unitType:p.unitType,priceYER:p.priceYER,priceSAR:p.priceSAR,stockCartons:p.stockCartons,expiryDate:p.expiryDate,imageUrl:p.imageSource || p.imageUrl });
+    setNewProd({ name:p.name,category:p.category,unitType:p.unitType,priceYER:p.priceYER,priceSAR:p.priceSAR,stockCartons:p.stockCartons,expiryDate:p.expiryDate,imageUrl:p.imageSource || p.imageUrl,allowHalf:p.allowHalf !== false });
+    setTimeout(() => formRef.current?.scrollIntoView({ behavior:"smooth", block:"start" }), 50);
   };
   const handleDeleteProduct = async (id) => {
-    if (user?.role !== "admin" || user?.isLimitedAdmin || productBusy || !confirm("هل تريد حذف المنتج نهائياً؟ الفواتير السابقة ستبقى محفوظة.")) return;
+    if (user?.role !== "admin" || productBusy || !confirm("هل تريد حذف المنتج نهائياً؟ الفواتير السابقة ستبقى محفوظة.")) return;
     setProductBusy(true);
     try {
       const { data, error } = await supabase.from("products").delete().eq("id",id).select("id").single();
@@ -571,12 +583,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
         {/* الشريط الرئيسي للهوية واللوجو */}
         <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3 cursor-pointer" onClick={() => setActiveTab("store")}>
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-[#0F2137] to-[#1E3A8A] border-2 border-[#34D399] flex items-center justify-center p-1.5 shadow-lg relative overflow-hidden group">
-              <Box className="w-7 h-7 text-[#34D399] transform group-hover:scale-110 transition-transform" />
-              <div className="absolute -bottom-1 -right-1 bg-[#34D399] text-[#0F2137] rounded-full p-0.5">
-                <ShoppingCart className="w-3 h-3" />
-              </div>
-            </div>
+            <img src={storeLogo.url} alt="شعار محلات علي صادق" className="w-12 h-12 rounded-xl object-cover border-2 border-[#34D399] shadow-lg bg-white" />
             <div>
               <h1 className="text-xl md:text-2xl font-black text-white flex flex-wrap items-center gap-2">
                 محلات علي صادق
@@ -633,7 +640,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
 
             {user?.isPlatformAdmin && <Button onClick={() => setActiveTab("finance")}>مالية المنصة</Button>}
             {user?.isPlatformAdmin && <Button onClick={() => setActiveTab("users")}>المستخدمون</Button>}
-            {user && !user.isLimitedAdmin && <Button variant="secondary" onClick={() => setActiveTab("credit")}>حسابات الآجل</Button>}
+            {user && <Button variant="secondary" onClick={() => setActiveTab("credit")}>حسابات الآجل</Button>}
             {cartNotice && <div role="status" className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-[#0F2137] text-[#34D399] text-xs font-bold px-4 py-2 rounded-xl shadow-xl">{cartNotice} — اضغط السلة لإتمام الطلب</div>}
             {/* زر السلة العائم السريع */}
             <button
@@ -658,7 +665,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
           <AdministratorsPanel />
         ) : activeTab === "finance" && user?.isPlatformAdmin ? (
           <FinancePanel />
-        ) : activeTab === "credit" && user && !user.isLimitedAdmin ? (
+        ) : activeTab === "credit" && user ? (
           <CreditPanel userId={user.id} merchant={user.role === "admin"} platform={user.isPlatformAdmin} />
         ) : activeTab === "orders" && user?.role === "admin" ? (
           <OrdersPanel admin userId={user.id} />
@@ -673,7 +680,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                 <div className="md:col-span-2 space-y-3">
                   <div className="inline-flex items-center gap-2 bg-[#34D399]/20 text-[#34D399] px-3 py-1 rounded-full text-xs font-bold border border-[#34D399]/30">
                     <Sparkles className="w-3.5 h-3.5" />
-                    الموزع المعتمد للسلع التموينية والجملة بتعز
+                    مع تكسيب.. اختصرنا المسافات، لتصلك أسعار ومنتجات محلات علي صادق أينما كنت
                   </div>
                   <h2 className="text-2xl md:text-4xl font-black leading-tight">
                     محلات علي صادق للتجارة العامة
@@ -871,7 +878,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                       </button>
 
                       {/* إمكانية طلب نصف كرتون للمعلبات والأصناف المناسبة */}
-                      {product.unitType.includes("كرتون") && (
+                      {product.unitType.includes("كرتون") && product.allowHalf !== false && (
                         <button
                           onClick={() => addToCart(product, true)}
                           disabled={isOutOfStock}
@@ -908,6 +915,15 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                 </button>
               </div>
             )}
+
+            <section className="mt-12 rounded-3xl bg-[#0F2137] text-white p-6 md:p-8 border border-[#34D399]/30 flex flex-col md:flex-row items-center gap-6">
+              <img src={taksibLogo.url} alt="شعار شركة تكسيب للحلول الرقمية" className="w-28 h-28 object-contain rounded-2xl bg-white p-2" />
+              <div className="flex-1 space-y-2 text-center md:text-right">
+                <h3 className="text-xl font-black text-[#34D399]">تكسيب للحلول الرقمية</h3>
+                <p className="text-sm text-gray-300 leading-relaxed">تواصل معنا.. نُحوّل الرؤى التجارية إلى واقع رقمي ملموس. متاجر إلكترونية، أنظمة دفع وتحقق ذكية، وبوتات واتساب تخدم عملاءك على مدار الساعة.</p>
+              </div>
+              <a href={`https://wa.me/${TAKSIB_WA}`} target="_blank" rel="noreferrer" className="px-5 py-3 bg-[#34D399] text-[#0F2137] font-black rounded-xl text-sm whitespace-nowrap">تواصل مباشرة عبر الواتساب</a>
+            </section>
           </>
         ) : (
           /* ================= ADMIN DASHBOARD / لوحة التحكم والأدمن ================= */
@@ -1026,7 +1042,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
             </div>
 
             {/* نموذج إضافة / تعديل منتج في المخزون */}
-            {!user.isLimitedAdmin && <div className="bg-white p-6 rounded-3xl border border-gray-200 shadow-sm space-y-4">
+            <div ref={formRef} className="scroll-mt-40 bg-white p-6 rounded-3xl border border-gray-200 shadow-sm space-y-4">
               <h3 className="font-extrabold text-base text-[#0F2137] flex items-center gap-2 border-b pb-3">
                 <Plus className="w-5 h-5 text-[#34D399]" />
                 {editingProductId ? "تعديل بيانات المنتج والمخزون" : "إضافة منتج جديد لمخزون المتجر"}
@@ -1078,8 +1094,10 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                     type="number"
                     min="0"
                     step="any"
-                    required
-                    value={newProd.priceYER}
+                    required={!settings?.sar_pricing}
+                    value={settings?.sar_pricing && settings.sar_rate > 0 ? (Number(newProd.priceSAR) ? Math.round(Number(newProd.priceSAR) * settings.sar_rate) : "") : newProd.priceYER}
+                    readOnly={!!(settings?.sar_pricing && settings.sar_rate > 0)}
+                    title={settings?.sar_pricing ? "يُحسب تلقائياً: السعودي × سعر الصرف" : undefined}
                     onChange={(e) => setNewProd({ ...newProd, priceYER: e.target.value })}
                     placeholder="45000"
                     className="w-full p-2.5 rounded-xl border border-gray-300 focus:border-[#34D399] outline-none"
@@ -1124,6 +1142,10 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                   />
                 </div>
 
+                <label className="flex items-center gap-2 font-bold text-gray-700">
+                  <input type="checkbox" checked={newProd.allowHalf !== false} onChange={(e) => setNewProd({ ...newProd, allowHalf: e.target.checked })} />
+                  السماح بطلب نصف كرتون (بنصف السعر بالضبط)
+                </label>
                 <div className="md:col-span-2 space-y-2">
                   <label className="block font-bold text-foreground" htmlFor="product-image">صورة المنتج</label>
                   <input id="product-image" type="file" accept="image/jpeg,image/png,image/webp" disabled={productBusy} onChange={e => setProductFile(e.target.files?.[0] || null)} className="w-full rounded-md border border-input bg-background p-2 text-foreground" />
@@ -1144,7 +1166,8 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                           priceSAR: "",
                           stockCartons: "",
                           expiryDate: "",
-                          imageUrl: ""
+                          imageUrl: "",
+                          allowHalf: true
                         });
                       }}
                       className="px-4 py-2 bg-gray-200 text-gray-700 font-bold rounded-xl"
@@ -1158,7 +1181,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                   </Button>
                 </div>
               </form>
-            </div>}
+            </div>
 
             <div role="alert" className="bg-amber-50 p-4 rounded-3xl border border-amber-300 space-y-2 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1173,7 +1196,9 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
 
             {user.isPlatformAdmin && <WhatsAppTemplatesPanel />}
 
-            {!user.isLimitedAdmin && <CreditPanel userId={user.id} merchant platform={user.isPlatformAdmin} />}
+            <StoreSettingsPanel owner={!!user.isPlatformAdmin} limited={!!user.isLimitedAdmin} onSaved={() => setReloadKey(k => k + 1)} />
+
+            <CreditPanel userId={user.id} merchant platform={user.isPlatformAdmin} />
 
             {/* جدول إدارة كامل المنتجات بالمخزن */}
             <div className="bg-white p-6 rounded-3xl border border-gray-200 shadow-sm space-y-4">
@@ -1222,7 +1247,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                         </td>
                         <td className="p-3 font-semibold">{p.salesCount}</td>
                         <td className="p-3 text-center space-x-1 space-x-reverse">
-                          {!user.isLimitedAdmin && <><button
+                          {<><button
                             onClick={() => handleEditClick(p)}
                             className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg"
                             title="تعديل"
@@ -1285,7 +1310,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                           <div>
                             <h4 className="font-bold text-xs text-[#0F2137]">{item.name}</h4>
                             <span className="text-[11px] text-gray-500 block">
-                              {item.unitTitle} ({!(currency === "SAR" && canUseSAR(user?.role)) ? `${fmt(item.priceYER * pricingYER.factor)} YER` : `${fmt(item.priceSAR * pricingSAR.factor)} SAR`})
+                              {item.unitTitle} ({!showSAR ? `${fmt(item.priceYER * pricingYER.factor)} YER` : `${fmt(item.priceSAR * pricingSAR.factor)} SAR`})
                             </span>
                           </div>
                         </div>
@@ -1340,8 +1365,19 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                           onChange={() => setDeliveryZone("half")}
                           className="accent-[#0F2137]"
                         />
-                        <span>توصيل مدعوم (1,500 YER لأحياء تعز)</span>
+                        <span>توصيل لأحياء تعز — أنت تحدد أجرة المندوب</span>
                       </label>
+                      {deliveryZone === "half" && <div className="space-y-1.5 bg-white rounded-xl p-2 border border-emerald-200">
+                        <label className="block font-bold">أجرة التوصيل (من 500 ريال فأكثر):</label>
+                        <div className="flex gap-2">
+                          <select value={[500,1000,1500,2000,2500,3000,4000,5000].includes(safeFee) ? safeFee : ""} onChange={(e) => e.target.value && setDeliveryFee(Number(e.target.value))} className="flex-1 p-2 rounded-xl border border-gray-300 bg-white font-bold">
+                            {[500,1000,1500,2000,2500,3000,4000,5000].map(v => <option key={v} value={v}>{fmt(v)} YER</option>)}
+                            <option value="">مبلغ آخر…</option>
+                          </select>
+                          <input aria-label="أجرة التوصيل" type="number" min={500} step={100} value={deliveryFee} onChange={(e) => setDeliveryFee(e.target.value)} onBlur={() => setDeliveryFee(safeFee)} className="w-28 p-2 rounded-xl border border-gray-300" />
+                        </div>
+                        <p className="text-[11px] text-emerald-900 leading-relaxed">🤲 تركنا هذا الخيار لك.. مندوب التوصيل يحمل طلبك تحت الشمس والمطر ليصل إليك سالماً، فضع نفسك مكانه وأعطه ما يرضي ضميرك. «أعطوا الأجير أجره قبل أن يجف عرقه».</p>
+                      </div>}
                     </div>
 
                     <div>
@@ -1531,7 +1567,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
                   </button>
                 )}
                 <button
-                  onClick={() => printInvoice(completedOrder, user?.role === "admin")}
+                  onClick={() => printInvoice(completedOrder, showSAR)}
                   className="w-full py-2 bg-[#0F2137] text-[#34D399] font-bold text-xs rounded-xl"
                 >
                   طباعة / حفظ الفاتورة
@@ -1674,8 +1710,8 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
 
           <div className="space-y-3">
             <h4 className="font-extrabold text-sm text-white">التواصل والخدمة المباشرة</h4>
-            <p className="text-gray-300">مسؤول المبيعات والمحاسبة: <strong>علي صادق</strong></p>
-            <p className="text-[#34D399] font-black text-sm dir-ltr" dir="ltr">+967 770 414 539</p>
+            <p className="text-gray-300">للاستفسار أو تقديم الشكاوى عن الخدمات المقدمة:</p>
+            <a href={`https://wa.me/${TAKSIB_WA}`} target="_blank" rel="noreferrer" className="inline-block px-4 py-2 bg-[#34D399] text-[#0F2137] font-black rounded-xl">تواصل مباشرة عبر الواتساب</a>
             <div className="pt-2">
               <span className="bg-[#34D399]/20 text-[#34D399] px-3 py-1 rounded-full text-[11px] font-bold">
                 خدمة سداد حاسب / بنك الكريمي متوفرة 💳
@@ -1685,7 +1721,7 @@ export default function App({ initialProducts = [] }: { initialProducts?: Array<
         </div>
 
         <div className="max-w-7xl mx-auto px-4 border-t border-gray-800 pt-6 text-center text-xs text-gray-400">
-          جميع الحقوق محفوظة © {new Date().getFullYear()} - محلات علي صادق للتجارة العامة - تعز
+          جميع الحقوق محفوظة © - شركة تكسيب – للحلول الرقمية - تعز
         </div>
       </footer>
     </div>

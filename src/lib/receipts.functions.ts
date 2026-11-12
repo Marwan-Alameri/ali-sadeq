@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
 import { receiptDecision } from './store-rules';
-import { receiptMatchesPayment } from './finance-rules';
+import { receiptMatchesPayment, pointMatches } from './finance-rules';
 
 export const validateReceipt = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
@@ -34,6 +34,8 @@ export const validateReceipt = createServerFn({ method: 'POST' })
       const { inspectReceipt } = await import('./receipt-ai/inspect.server');
       const result = await inspectReceipt(key, bytes, jpeg ? 'image/jpeg' : png ? 'image/png' : 'image/webp');
       if (!receiptDecision(result, data.reference)) return { error: 'السند غير مقبول: يلزم سند نجاح نهائي ورقم عملية مطابق؛ شاشات متابعة/إلغاء لا تثبت الدفع.' };
+      const { data: settings } = await supabaseAdmin.from('store_settings').select('haseb_point_number,haseb_point_name').eq('id', true).maybeSingle();
+      if (settings && !pointMatches(result.pointNumber, settings.haseb_point_number)) return { error: `السند غير مقبول: رقم نقطة حاسب في السند لا يطابق نقطة المتجر المعتمدة (${settings.haseb_point_number}).` };
       if (!receiptMatchesPayment(result, order.created_at, Number(order.total_yer))) return { error: 'السند لا يطابق هذا الطلب: يجب أن يكون التحويل بعد إنشاء الطلب، ومبلغه مطابقاً للإجمالي بالريال اليمني، وتاريخه ووقته واضحين.' };
       const { error } = await supabaseAdmin.rpc('finalize_payment_receipt', { p_order: order.id, p_user: context.userId, p_path: data.path, p_hash: hash, p_ref: data.reference });
       if (error) return { error: 'تعذر اعتماد السند؛ ربما استُخدم رقم العملية مسبقاً أو تغيّرت حالة الطلب.' };

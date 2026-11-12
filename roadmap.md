@@ -28,3 +28,5 @@
 - [x] Cart delete, low-stock alert, SAR only when SAR selected, cart opens only on click, admin-entered courier
 - [x] Publishing on existing Lovable URL authorized and requested; published root reachable
 - [ ] Approved custom domain — no domain supplied
+- [x] Haseb point settings + receipt point check + dropped-decimal tolerance; SAR rate & SAR-driven pricing; customer delivery fee ≥500; half carton ÷2 with per-product toggle; Taksib branding/logo/favicon; limited admin credit+inventory; badge hidden; order panel WhatsApp 770414539
+- [x] Test data wiped, only owner account kept, invoices restart at AS-1

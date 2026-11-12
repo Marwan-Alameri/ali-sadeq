@@ -6,7 +6,18 @@ export function creditFits(balance: number, purchase: number, limit: number) {
 export function receiptMatchesPayment(result: { paidAt: string | null; amount: number | null; currency: string | null }, orderTime: string, amount: number, now = Date.now()) {
   const paid = result.paidAt ? Date.parse(result.paidAt) : NaN;
   // Bank receipt timestamps must carry the Yemen UTC+3 offset.
-  return Number.isFinite(paid) && paid >= Date.parse(orderTime) && paid <= now + 5 * 60_000 && result.currency === 'YER' && result.amount !== null && Math.abs(result.amount - amount) < 0.01;
+  return Number.isFinite(paid) && paid >= Date.parse(orderTime) && paid <= now + 5 * 60_000 && result.currency === 'YER' && result.amount !== null && amountMatches(result.amount, amount);
+}
+/** Haseb sometimes drops the decimal point (50.5 shown as 55). Accept only for fractional totals whose digits match. */
+export function amountMatches(receipt: number, expected: number) {
+  if (Math.abs(receipt - expected) < 0.01) return true;
+  if (Number.isInteger(Math.round(expected * 100) / 100)) return false;
+  const digits = (v: number) => String(Math.round(v * 100) / 100).replace(/[^0-9]/g, '').replace(/0/g, '');
+  const withinRounding = receipt > expected && receipt <= Math.ceil(expected) + 0.001;
+  return withinRounding || (digits(receipt) === digits(expected) && receipt < expected * 1.2 && receipt > expected * 0.8);
+}
+export function pointMatches(found: string | null, expected: string) {
+  return !!found && found.replace(/[^0-9]/g, '') === expected.replace(/[^0-9]/g, '');
 }
 export function periodBounds(date: string, mode: 'daily' | 'weekly' | 'monthly') {
   const start = new Date(`${date}T00:00:00Z`);

@@ -6,11 +6,16 @@ import { validateReceipt } from "@/lib/receipts.functions";
 import { wakeOrderWhatsApp } from "@/lib/administration.functions";
 import { uploadImage } from "@/lib/store-media";
 import { supabase } from "@/integrations/supabase/client";
+export function useHaseb() {
+  const [h, setH] = useState(HASEB_DEFAULT);
+  useEffect(() => { supabase.from('store_settings').select('haseb_point_number,haseb_point_name').maybeSingle().then(({ data }) => { if (data) setH({ ...HASEB_DEFAULT, number: data.haseb_point_number, name: data.haseb_point_name }); }); }, []);
+  return h;
+}
 import { FileText, MessageSquare, RefreshCw, CreditCard } from "lucide-react";
 
 export const STORE_WHATSAPP = "967770414539";
 // رقم خدمة حاسب الذي قدمه صاحب المشروع؛ ليس رقم حساب بنكي.
-export const HASEB_ACCOUNT = { name: "محلات علي صادق للتجارة العامة", number: "1744368", bank: "بنك الكريمي - خدمة حاسب" };
+export const HASEB_DEFAULT = { name: "محلات علي صادق للتجارة العامة", number: "1744368", bank: "بنك الكريمي - خدمة حاسب" };
 
 export const STATUS_LABELS = {
   awaiting_payment: { t: "بانتظار الدفع", c: "bg-amber-100 text-amber-800" },
@@ -20,6 +25,8 @@ export const STATUS_LABELS = {
   cancelled: { t: "ملغي", c: "bg-red-100 text-red-800" },
 };
 
+/** SAR is shown only after an admin explicitly selects SAR in the header. */
+export const sarView = { on: false };
 export const fmt = (n) => Number(n || 0).toLocaleString("en-US");
 
 export async function fetchOrder(id) {
@@ -41,7 +48,7 @@ export function whatsappText(o) {
   });
   if (o.courier_name) t += `🛵 *المندوب:* ${o.courier_name} - ${o.courier_phone}\n`;
   t += `\n🚚 *التوصيل:* ${fmt(o.delivery_fee_yer)} YER\n`;
-  t += `💰 *الإجمالي:* ${fmt(o.total_yer)} YER  |  ${fmt(o.total_sar)} SAR\n`;
+  t += `💰 *الإجمالي:* ${fmt(o.total_yer)} YER\n`;
   if (o.notes) t += `📝 *ملاحظات:* ${o.notes}\n`;
   t += `----------------------------------------\n`;
   t += o.payment_method === "credit" ? "طلب آجل معتمد — يرجى التجهيز." : "يرجى التحقق من الدفع وتأكيد الطلب.";
@@ -68,7 +75,7 @@ table{width:100%;border-collapse:collapse;margin-top:16px;font-size:13px}th,td{b
 <p><b>العميل:</b> ${esc(o.customer_name)} — ${esc(o.phone)}<br><b>التوصيل:</b> تعز - ${esc(o.neighborhood)}<br><b>الدفع:</b> ${o.payment_method === "credit" ? "آجل" : "حاسب / الكريمي"}${o.payment_ref ? " — رقم العملية: " + esc(o.payment_ref) : ""}</p>
 <table><thead><tr><th>#</th><th>الصنف</th><th>الوحدة</th><th>الكمية</th><th>السعر (YER)</th><th>المجموع (YER)</th></tr></thead><tbody>${rows}</tbody></table>
 <div class="tot"><div><span>المجموع:</span><b>${fmt(o.subtotal_yer)} YER</b></div><div><span>التوصيل:</span><b>${fmt(o.delivery_fee_yer)} YER</b></div>
-<div><span>الإجمالي:</span><b>${fmt(o.total_yer)} YER</b></div>${admin ? `<div><span>بالسعودي:</span><b>${fmt(o.total_sar)} SAR</b></div>` : ""}</div>
+<div><span>الإجمالي:</span><b>${fmt(o.total_yer)} YER</b></div>${admin && sarView.on ? `<div><span>بالسعودي:</span><b>${fmt(o.total_sar)} SAR</b></div>` : ""}</div>
 ${o.notes ? `<p><b>ملاحظات:</b> ${esc(o.notes)}</p>` : ""}<script>window.onload=()=>window.print()</script></body></html>`);
   w.document.close();
 }
@@ -84,6 +91,7 @@ export function HasebPayBox({ order, onDone, admin = false }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const inspect = useServerFn(validateReceipt);
+  const HASEB_ACCOUNT = useHaseb();
   const wake = useServerFn(wakeOrderWhatsApp);
   const submit = async () => {
     if (busy) return;
@@ -104,8 +112,8 @@ export function HasebPayBox({ order, onDone, admin = false }) {
   return (
     <section className="border-t border-border py-4 space-y-3 text-xs text-foreground">
       <h4 className="font-bold flex items-center gap-2"><CreditCard /> السداد عبر حاسب — الكريمي</h4>
-      <p>المبلغ: <b>{fmt(order.total_yer)} YER</b>{admin && <> | {fmt(order.total_sar)} SAR</>}</p>
-      <div>الاسم: <b>{HASEB_ACCOUNT.name}</b><br />رقم خدمة حاسب: <b>{HASEB_ACCOUNT.number}</b></div>
+      <p>المبلغ: <b>{fmt(order.total_yer)} YER</b>{admin && sarView.on && <> | {fmt(order.total_sar)} SAR</>}</p>
+      <div>اسم نقطة حاسب: <b>{HASEB_ACCOUNT.name}</b><br />رقم النقطة: <b>{HASEB_ACCOUNT.number}</b></div>
       <label className="block space-y-1"><span>رقم العملية</span><input disabled={busy} inputMode="numeric" maxLength={40} value={ref} onChange={e => setRef(e.target.value)} className="w-full rounded-md border border-input bg-background p-2" /></label>
       <label className="block space-y-1"><span>سند إتمام التحويل</span><input disabled={busy} type="file" accept="image/jpeg,image/png,image/webp" onChange={e => setFile(e.target.files?.[0] || null)} className="w-full rounded-md border border-input bg-background p-2" /></label>
       <p className="text-muted-foreground">سند النجاح النهائي فقط؛ شاشة «متابعة / إلغاء» لا تثبت الدفع. يظل الطلب قيد التحقق حتى يطابق التاجر التحويل بحسابه.</p>
@@ -171,7 +179,7 @@ function OrderCard({ o, admin, onChanged }) {
         {admin && <> — <b>{o.customer_name}</b> ({o.phone}) — {o.neighborhood}</>}
       </div>
       {o.payment_ref && <div>رقم عملية حاسب: <b>{o.payment_ref}</b></div>}
-      <div className="font-black text-emerald-700">{fmt(o.total_yer)} YER {admin && <span className="text-blue-700">| {fmt(o.total_sar)} SAR</span>}</div>
+      <div className="font-black text-emerald-700">{fmt(o.total_yer)} YER {admin && sarView.on && <span className="text-blue-700">| {fmt(o.total_sar)} SAR</span>}</div>
       {open && (
         <ul className="bg-gray-50 rounded-xl p-2 space-y-1">
           {o.order_items.map((i) => <li key={i.id}>{i.name} ({i.unit_title}) × {i.quantity} = {fmt(i.price_yer * i.quantity)} YER</li>)}
