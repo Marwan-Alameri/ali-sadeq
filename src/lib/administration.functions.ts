@@ -42,8 +42,12 @@ export const processWhatsApp = createServerFn({ method: 'POST' }).middleware([re
 });
 
 export const wakeOrderWhatsApp = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ id: z.uuid() })).handler(async ({ context, data }) => {
-  const order = await context.supabase.from('orders').select('id').eq('id', data.id).maybeSingle();
+  const order = await context.supabase.from('orders').select('id,user_id').eq('id', data.id).maybeSingle();
   if (order.error || !order.data) throw new Error('غير مصرح');
+  if (order.data.user_id !== context.userId) {
+    const permission = await context.supabase.rpc('can_manage_orders');
+    if (permission.error || !permission.data) throw new Error('غير مصرح');
+  }
   const { runWhatsAppWork } = await import('./whatsapp-worker.server');
   await runWhatsAppWork();
   return { ok: true };

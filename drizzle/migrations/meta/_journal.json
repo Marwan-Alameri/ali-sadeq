@@ -134,6 +134,13 @@
       "when": 1794496517956,
       "tag": "0018_kuraimi_account_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1794511829814,
+      "tag": "0019_restrict_role_lookup_and_settings",
+      "breakpoints": true
     }
   ]
 }
